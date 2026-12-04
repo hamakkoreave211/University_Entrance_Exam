@@ -1,4 +1,4 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=.5,maximum-scale=5,user-scalable=yes"><title>ネコ飛鳥流大学受験マスター｜7冊子統合・育成台帳</title><style>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=.5,maximum-scale=5,user-scalable=yes"><link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#202a35"><title>ネコ飛鳥流大学受験マスター｜7冊子統合・育成台帳</title><style>
 :root{--ink:#202a35;--muted:#66727f;--line:#dde3e8;font-family:system-ui,-apple-system,"Noto Sans JP",Meiryo,sans-serif}
 *{box-sizing:border-box}
 body{margin:0;background:#f4f6f8;color:#1e2630}
@@ -1968,7 +1968,7 @@ idMismatch=false;
 idStatus.textContent='問題名：照合中';
 let worker,timer,tryAgain=false;
 const valid=()=>token===generation&&dlg.isConnected&&dlg.open&&!closed;
-const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('読み込み・認識がタイムアウトしました')),60000)});
+const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('読み込み・認識がタイムアウトしました')),240000)});
 const wait=p=>Promise.race([p,deadline]);
 const check=()=>{if(!valid())throw Error('中断')};
 retry.textContent='画像文字認識を再実行（中断してやり直す）';
@@ -1979,7 +1979,8 @@ script.src='https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.j
 script.onload=res;
 script.onerror=()=>rej(Error('文字認識ライブラリを取得できません'));
 document.head.append(script)}))}check();
-const pending=window.Tesseract.createWorker('jpn+eng',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',logger:m=>{if(valid())status.textContent='文字認識：'+(m.status||'処理中')+' '+Math.round((m.progress||0)*100)+'%'}});
+status.textContent='OCRエンジン・日本語辞書を読み込み中（初回は数分かかる場合があります）';
+const pending=window.Tesseract.createWorker('jpn+eng',1,{workerPath:'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',corePath:'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',langPath:'https://tessdata.projectnaptha.com/4.0.0',errorHandler:e=>{if(valid())status.textContent='OCRエンジンエラー：'+String(e)},logger:m=>{if(valid())status.textContent='文字認識：'+(m.status||'処理中')+' '+Math.round((m.progress||0)*100)+'%'}});
 pending.then(w=>{if(!valid())w.terminate().catch(()=>{})},()=>{});
 worker=await wait(pending);
 check();
@@ -2027,7 +2028,7 @@ r=verdict.match(/部分点|不正解|正解|採点保留/)}if(r)result.value=r[0
 const tail='';
 comment.value=tail.split(/\n/).map(line=>line.replace(/(?<=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])\s+(?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])/gu,'').replace(/^\s*[A-Za-z,.;|]+\s*$/,'').trim()).filter(Boolean).join('\n');
 tryAgain=(!date.value||score.value===''||max.value===''||!result.value)&&false;
-status.textContent=tryAgain?'未認識項目があるため自動で再試行します…':'認識処理完了。採点日・得点・満点・判定を画像と照合してにゃ。講評は画像で確認できます。';
+status.textContent=(!date.value||score.value===''||max.value===''||!result.value)?'認識終了：未認識の項目は手入力してにゃ。':'認識処理完了。採点日・得点・満点・判定を画像と照合してにゃ。講評は画像で確認できます。';
 }catch(e){if(valid()){tryAgain=false;
 status.textContent=tryAgain?'文字認識に失敗。自動で再試行します…':'文字認識に失敗：'+e.message+'。再実行または手入力が可能です。'}}finally{clearTimeout(timer);
 if(worker)worker.terminate().catch(()=>{});
