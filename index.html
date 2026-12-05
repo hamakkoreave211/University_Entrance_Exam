@@ -428,7 +428,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 .answer-workspace.expanded.show-tools:not(.paper-maximized) .answer-scrollbar .btn:first-child{display:none!important}
 </style></head
 ><body
-><main class="wrap"><header class="hero"><div class="eyebrow">NEKO ASUKA · UNIVERSITY ENTRANCE EXAM MASTER · v20261205-P12</div
+><main class="wrap"><header class="hero"><div class="eyebrow">NEKO ASUKA · UNIVERSITY ENTRANCE EXAM MASTER · v20261205-P13</div
 ><h1
 >ネコ飛鳥流大学受験マスター 🎓</h1
 ><p
@@ -631,6 +631,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
       "color": "#0025A6",
       "pale": "#eaf0ff",
       "categories": {
+        "完成記念メッセージ": [],
         "数学Ⅰ": [
           {
             "id": "数学ⅠAⅡBⅢC-sample-01",
@@ -832,6 +833,16 @@ state.subjects[name].pale=seed.pale;
  }
 }
 
+function moveCompletionMessage(data){
+ const math=data.subjects?.['数学ⅠAⅡBⅢC'];if(!math?.categories)return false;
+ const cats=math.categories,key='完成記念メッセージ';
+ const target=cats[key]||[];let changed=Object.keys(cats)[0]!==key;
+ const source=cats['数学Ⅰ']||[];
+ for(let i=source.length-1;i>=0;i--){const item=source[i];if(String(item.title||'').trim()===key){if(!target.some(x=>x.id===item.id))target.unshift(item);else continue;source.splice(i,1);changed=true;}}
+ if(changed)math.categories={[key]:target,...Object.fromEntries(Object.entries(cats).filter(([k])=>k!==key))};
+ return changed;
+}
+const completionMoved=moveCompletionMessage(state);
 if(!Array.isArray(state.books))state.books=[];
 if(!String(state.handover||'').includes('【全チャプター共通・参考書順と問題文】'))state.handover=(state.handover||'')+"\n\n"+"【全チャプター共通・参考書順と問題文】参考書掲載順を厳守し、chapterId と chapterOrder（文字列の連番）を登録する。まとめ・Quick Check・Go Ahead・問題編は番号込みの【】見出し。例題は小さい四角枠、演習は濃い灰緑色の四角塗りつぶしに白抜き小文字。例題と演習は同一項目で答案・採点は独立。問題画像のみ収録し、question と exerciseQuestion に原画像の設問・数式・条件・全小問を記録する。参照指示や創作問題で代用しない。本文のみのまとめには架空の設問を作らない。既存ID・保存キー・答案・採点履歴を維持する。";
 if(!String(state.handover||'').includes('【全問共通・回答用紙レイアウト改訂】'))state.handover=(state.handover||'')+"\n\n"+'【全問共通・回答用紙レイアウト改訂】 一点鎖線は丸括弧の小問と独立した【回答項目】に、中字・1行目の文字中央・右端まで。分類見出しと共通文は線なし。倍率変更時は問題文の折り返しを固定。問題ごとに独立した記述欄を設け、グラフ等は広くする。2%でも画面幅を下回らない。参考書原画像欄は非表示。既存答案を維持。';
@@ -842,6 +853,8 @@ state.handover=applyOfficialHandover(state.handover);
 {const note='【P10】用紙と筆記領域の寸法を統一し、外側は非筆記余白。現在のモードを表示、診断撤去、2〜3000％拡縮。P9の筆記イベントを維持。実機確認待ち。';if(!state.handover.includes(note))state.handover+='\n\n'+note;}
 {const note='【P12】表示窓を覆う最小倍率を適用。画面幅ボタンは横移動余裕25%を確保。ツール表示中は重複モードボタン非表示。実機未確認。';if(!state.handover.includes(note))state.handover+='\n\n'+note;}
 {const note='【P11】固定白色ビューポートと灰色外枠。内部用紙のみ拡縮・縦横移動、2指の中心を基準に拡縮移動。筆記座標・保存方式維持。用紙外は非筆記。実機確認待ち。';if(!state.handover.includes(note))state.handover+='\n\n'+note;}
+{const note='【P13】数学Ⅰの前に完成記念メッセージカテゴリを設置。既存の同名項目をID・答案・採点履歴・理解度・メモごと移動。P12の筆記機能は変更しない。';if(!state.handover.includes(note))state.handover+='\n\n'+note;}
+if(completionMoved)try{await persist(state)}catch(e){console.warn('記念カテゴリ保存失敗',e);}
 const order=Object.keys(SEED.subjects),handover='引き継ぎメッセージ';
 let active=order[0],opened=null,selected=null,editingId=null;
 let canvas=null,ctx=null,strokes=[],drawing=false,strokecurrent=null,locked=false,grade=null;
