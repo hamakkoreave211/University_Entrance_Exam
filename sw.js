@@ -1,4 +1,4 @@
-const CACHE = 'neko-exam-pwa-20261205-2';
+const CACHE = 'neko-exam-pwa-20261205-3';
 
 const FILES = [
   './',
@@ -11,7 +11,9 @@ const FILES = [
 self.addEventListener('install', e => {
   e.waitUntil(
     caches.open(CACHE)
-      .then(c => c.addAll(FILES))
+      .then(c => c.addAll(FILES.map(url =>
+        new Request(url, {cache: 'reload'})
+      )))
       .then(() => self.skipWaiting())
   );
 });
