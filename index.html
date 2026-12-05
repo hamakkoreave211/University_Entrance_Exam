@@ -807,6 +807,7 @@ state.subjects[name].pale=seed.pale;
 }
 
 if(!Array.isArray(state.books))state.books=[];
+if(!String(state.handover||'').includes('【全チャプター共通・参考書順と問題文】'))state.handover=(state.handover||'')+"\n\n"+"【全チャプター共通・参考書順と問題文】参考書掲載順を厳守し、chapterId と chapterOrder（文字列の連番）を登録する。まとめ・Quick Check・Go Ahead・問題編は番号込みの【】見出し。例題は小さい四角枠、演習は濃い灰緑色の四角塗りつぶしに白抜き小文字。例題と演習は同一項目で答案・採点は独立。問題画像のみ収録し、question と exerciseQuestion に原画像の設問・数式・条件・全小問を記録する。参照指示や創作問題で代用しない。本文のみのまとめには架空の設問を作らない。既存ID・保存キー・答案・採点履歴を維持する。";
 const order=Object.keys(SEED.subjects),handover='引き継ぎメッセージ';
 let active=order[0],opened=null,selected=null,editingId=null;
 let canvas=null,ctx=null,strokes=[],drawing=false,strokecurrent=null,locked=false,grade=null;
@@ -826,7 +827,10 @@ span.title=code?('分類 '+code):'未分類（A〜Dを設定してください�
 span.setAttribute('aria-label',code?'分類'+code:'未分類');
 return span}function displayProblemTitle(title){return String(title||'').replace(/^\s*[・･]?\s*ニューアクションフロンティア\s*p\.?\s*\d+(?:\s*[-–〜～]\s*\d+)?\s*[／/]\s*/u,'')}function labeledTitle(parent,item,sub){const badge=classMarker(item,sub);
 if(badge)parent.append(badge);
-parent.append(el('strong','',displayProblemTitle(item.title)));
+let t=displayProblemTitle(item.title);
+ t=t.replace(/^(まとめ|Quick Check|Go Ahead|問題編)\s*(\d+)/u,(_,a,b)=>'【'+a+b+'】');
+ const m=t.match(/^(例題|演習問題|演習|練習)\s*(?=\d)/);
+ if(m){parent.append(el('span','textbook-label'+(m[1]==='例題'?'':' exercise-label'),m[1]==='例題'?'例題':'演習'));parent.append(el('strong','',t.slice(m[0].length)));}else parent.append(el('strong','',t));
 return parent}
 const find=id=>{for(const [sub,obj] of Object.entries(state.subjects))for(const [cat,items] of Object.entries(obj.categories)){let i=items.findIndex(x=>x.id===id);
 if(i>=0)return {sub,cat,items,i,item:items[i]}; for(let j=0;j<items.length;j++){const child=items[j].exerciseRecord;if(child?.id===id)return {sub,cat,items,i:j,item:child,parent:items[j]};}}return null};
@@ -895,6 +899,12 @@ dot.setAttribute('aria-label',(isSelected?'選択中（赤印）・':'')+(k==='d
 if(note&&selected){const r=find(selected);
 note.hidden=!r||!completed(r.item)}
 }
+function textbookOrder(arr){
+ const ids=['summary','page118','57','58','59','60','61','62','63','64','65','go4','66','67','page133'].map(x=>'naf-math1-ch3-'+x);
+ const rank=new Map(ids.map((id,i)=>[id,i]));
+ const sorted=arr.filter(x=>rank.has(x.id)).sort((a,b)=>rank.get(a.id)-rank.get(b.id));
+ let n=0;const base=arr.map(x=>rank.has(x.id)?sorted[n++]:x);const groups=new Map();for(const x of base){if(x.chapterId && /^\d+$/.test(String(x.chapterOrder))){if(!groups.has(x.chapterId))groups.set(x.chapterId,[]);groups.get(x.chapterId).push(x);}}for(const a of groups.values())a.sort((x,y)=>Number(x.chapterOrder)-Number(y.chapterOrder));return base.map(x=>x.chapterId&&/^\d+$/.test(String(x.chapterOrder))?groups.get(x.chapterId).shift():x);
+}
 function render(){
  const tabs=$('tabs');
 tabs.replaceChildren();
@@ -961,7 +971,7 @@ body.append(addCategory);
 
    if(!arr.length)body.append(el('p','muted','まだ学習項目はないにゃ。上のボタンから追加できるぞ。'));
 
-   for(const item of arr){const isSelected=selected===item.id,btn=el('button','lessonbtn'+(isSelected?' selected':''));
+   for(const item of textbookOrder(arr)){const isSelected=selected===item.id,btn=el('button','lessonbtn'+(isSelected?' selected':''));
 const dot=colorDot(item,isSelected),tx=el('span');
 const titleWrap=el('div','lesson-title');
 labeledTitle(titleWrap,item,active);
@@ -1429,9 +1439,9 @@ const pairModes=new Map();
 function renderPairedLesson(item){
  if(!item.exerciseImages)return renderLesson(item);
  if(!item.exerciseRecord)item.exerciseRecord={id:item.id+'-exercise',mastery:'未学習',practiceDone:false,quizDone:false,note:'',image:'',answerHistory:[],answerLocked:false,judgment:null};
- const child=item.exerciseRecord; Object.assign(child,{title:item.title.replace('例題','演習問題'),source:item.source,page:item.exercisePage||item.page,level:item.level,question:'参考書の問題画像を参照',questionImages:item.exerciseImages,description:'演習問題',noModel:true});
+ const child=item.exerciseRecord; Object.assign(child,{title:item.title.replace('例題','演習問題'),source:item.source,page:item.exercisePage||item.page,level:item.level,question:item.exerciseQuestion||child.question||'問題文は未登録。',questionImages:item.exerciseImages,description:'演習問題',noModel:true});
  const wrap=el('div');const tabs=el('div','row');const mode=pairModes.get(item.id)||'example';
- for(const [key,label] of [['example','例題'],['exercise','演習問題']]){const b=el('button','btn'+(mode===key?' primary':''),label);b.onclick=()=>{pairModes.set(item.id,key);render()};tabs.append(b)}wrap.append(tabs,renderLesson(mode==='exercise'?child:item));return wrap;
+ for(const [key,label] of [['example','例題'],['exercise','演習']]){const b=el('button','btn'+(mode===key?' primary':''));b.append(el('span','textbook-label'+(key==='exercise'?' exercise-label':''),label));b.onclick=()=>{pairModes.set(item.id,key);render()};tabs.append(b)}wrap.append(tabs,renderLesson(mode==='exercise'?child:item));return wrap;
 }
 function renderLesson(item){strokes=[];
 drawing=false;
@@ -2989,7 +2999,7 @@ function prepareBulk(raw, current){
  const obj=JSON.parse(raw.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''));
  if(obj.format!=='exam-material-v1'||!Array.isArray(obj.items)||!obj.items.length)throw Error('exam-material-v1 形式の items 配列が必要です');
  const next=JSON.parse(JSON.stringify(current)), seen=new Set(); let added=0,updated=0,duplicates=0;
- const fields=['title','level','source','sourceType','sourceImageIds','classification','page','description','provenance','question','answer','explanation','hint','quiz','quizAnswer','demoType','referenceImages','questionImages','solutionImages','exerciseImages','exercisePage'];
+ const fields=['title','level','source','sourceType','sourceImageIds','classification','page','description','provenance','question','answer','explanation','hint','quiz','quizAnswer','demoType','referenceImages','questionImages','solutionImages','exerciseImages','exercisePage','exerciseQuestion','chapterOrder','chapterId'];
  for(const entry of obj.items){
   if(!entry||!order.includes(entry.subject)||typeof entry.category!=='string'||!entry.category.trim()||['__proto__','constructor','prototype'].includes(entry.category)||typeof entry.id!=='string'||!entry.id.trim()||typeof entry.title!=='string'||!entry.title.trim())throw Error('科目・カテゴリ・ID・タイトルを確認してください');
   if(seen.has(entry.id))throw Error('入力内の重複ID：'+entry.id); seen.add(entry.id);
