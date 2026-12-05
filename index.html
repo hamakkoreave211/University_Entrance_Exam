@@ -397,6 +397,17 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 
 }
 
+
+.textbook-label{display:inline-block!important;flex:none!important;width:auto!important;font-size:0.65em!important;line-height:1.25!important;border:1px solid currentColor!important;border-radius:0!important;padding:1px 4px!important;margin-right:5px!important;vertical-align:middle!important;white-space:nowrap!important;font-weight:600!important}.textbook-label.exercise-label{background:#4e5547!important;color:white!important;border-color:#4e5547!important}.lessonbtn .lesson-title{display:block!important}.lessonbtn .lesson-title strong{display:inline!important}.pair-tabs{display:flex;gap:8px;margin:8px 0}.pair-tabs button{flex:1}
+
+/* Align status and textbook badge to the first title line. */
+.lessonbtn{align-items:flex-start!important;line-height:1.5}
+.lessonbtn>.dot{align-self:flex-start!important;margin-top:calc((1.5em - 17px)/2)}
+.lessonbtn>.dot.selected-mark{margin-top:calc((1.5em - 27px)/2)}
+.lessonbtn>.lesson-copy{display:block;flex:1;min-width:0}
+.lessonbtn .lesson-title{display:flex!important;align-items:flex-start!important;flex-wrap:nowrap!important;gap:5px;line-height:1.5}
+.lessonbtn .lesson-title>.textbook-label{align-self:flex-start!important;margin:calc((2.307692em - 1.25em - 4px)/2) 0 0!important}
+.lessonbtn .lesson-title>strong{display:block!important;flex:1;min-width:0;overflow-wrap:anywhere;line-height:inherit}
 </style></head
 ><body
 ><main class="wrap"><header class="hero"><div class="eyebrow">NEKO ASUKA · UNIVERSITY ENTRANCE EXAM MASTER</div
@@ -972,7 +983,7 @@ body.append(addCategory);
    if(!arr.length)body.append(el('p','muted','まだ学習項目はないにゃ。上のボタンから追加できるぞ。'));
 
    for(const item of textbookOrder(arr)){const isSelected=selected===item.id,btn=el('button','lessonbtn'+(isSelected?' selected':''));
-const dot=colorDot(item,isSelected),tx=el('span');
+const dot=colorDot(item,isSelected),tx=el('div','lesson-copy');
 const titleWrap=el('div','lesson-title');
 labeledTitle(titleWrap,item,active);
 tx.append(titleWrap,el('div','muted',item.level+'｜'+(item.source||'参考書未登録')));
@@ -1437,13 +1448,25 @@ d.showModal()}
 function appendReferenceImages(parent,item,field='referenceImages',label='参考書原画像'){for(const key of String(item[field]||'').split(',').filter(Boolean)){const src=state.referenceImageStore?.[key];if(!src||!src.startsWith('data:image/jpeg;base64,'))continue;const details=el('details','reference-photo');details.open=true;details.append(el('summary','',label+'（タップで開閉）'));const img=el('img');img.src=src;img.alt='参考書原画像';img.style.cssText='width:100%;height:auto;display:block;cursor:zoom-in';img.onclick=()=>{const d=el('dialog');d.style.cssText='max-width:96vw;max-height:95vh;width:96vw;padding:8px;overflow:auto';const close=el('button','btn','閉じる');close.onclick=()=>d.close();const zoom=el('img');zoom.src=src;zoom.style.cssText='width:100%;height:auto';zoom.onclick=()=>{zoom.style.width=zoom.style.width==='100%'?'200%':'100%'};d.append(close,zoom);document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal()};details.append(img);parent.append(details);}}
 const pairModes=new Map();
 function renderPairedLesson(item){
- if(!item.exerciseImages)return renderLesson(item);
+ if(!item.exerciseImages&&!item.exerciseQuestion&&!item.exerciseRecord)return renderLesson(item);
  if(!item.exerciseRecord)item.exerciseRecord={id:item.id+'-exercise',mastery:'未学習',practiceDone:false,quizDone:false,note:'',image:'',answerHistory:[],answerLocked:false,judgment:null};
  const child=item.exerciseRecord; Object.assign(child,{title:item.title.replace('例題','演習問題'),source:item.source,page:item.exercisePage||item.page,level:item.level,question:item.exerciseQuestion||child.question||'問題文は未登録。',questionImages:item.exerciseImages,description:'演習問題',noModel:true});
- const wrap=el('div');const tabs=el('div','row');const mode=pairModes.get(item.id)||'example';
+ const wrap=el('div');const tabs=el('div','row pair-tabs');const mode=pairModes.get(item.id)||'example';
  for(const [key,label] of [['example','例題'],['exercise','演習']]){const b=el('button','btn'+(mode===key?' primary':''));b.append(el('span','textbook-label'+(key==='exercise'?' exercise-label':''),label));b.onclick=()=>{pairModes.set(item.id,key);render()};tabs.append(b)}wrap.append(tabs,renderLesson(mode==='exercise'?child:item));return wrap;
 }
-function renderLesson(item){strokes=[];
+function renderLesson(item){
+const rawQuestion=String(item.question||'');
+const placeholder=/^\s*参考書画像(?:画像)?を参照(?:してにゃ)?[。！!]?\s*$/.test(rawQuestion);
+const qtext=placeholder?'':rawQuestion;
+const parts=qtext.split(/(?=\([1-9]\))/).map(t=>t.trim()).filter(Boolean);
+const multi=/\([1-9]\)/.test(qtext)&&parts.length>1;
+const common=multi&&!/^\([1-9]\)/.test(parts[0])?parts.shift():multi?'':qtext;
+const prompts=multi?parts:[];
+const oldPaper=!!(item.image||item.editableStrokes?.length);
+const paperH=oldPaper?(item.paperHeight||5546):prompts.length>7?11092:5546;
+const paperWeights=prompts.map(t=>/グラフ|証明|確かめ|方程式|軸と頂点/.test(t+' '+common)?1.6:1);
+function drawPrintedQuestions(c){if(!prompts.length)return;c.save();c.fillStyle='#202020';c.font='80px sans-serif';c.textBaseline='top';let y=90;const total=paperWeights.reduce((a,b)=>a+b,0);for(let i=0;i<prompts.length;i++){let line='';for(const ch of prompts[i]){if(ch==='\n'||c.measureText(line+ch).width>cv.width-220){c.fillText(line,100,y);y+=100;line='';if(ch==='\n')continue;}line+=ch;}c.fillText(line,100,y);y=90+(paperH-180)*paperWeights.slice(0,i+1).reduce((a,b)=>a+b,0)/total;}c.restore();}
+strokes=[];
 drawing=false;
 locked=false;
 const box=el('div','lesson');
@@ -1473,11 +1496,11 @@ appendReferenceImages(a,item);
 appendReferenceImages(a,item,'questionImages','問題画像');
 addLearningDemo(a,item);
 a.append(el('h4','','✍ 実戦型ミニ演習'));
-a.append(el('p','',item.question||'問題文は未登録。'));
+if(qtext)a.append(el('p','',common));else if(placeholder)a.append(el('p','muted','問題文データ未登録：修正用JSONを取り込んでください。'));
 const shell=el('div','sketch-shell'),cv=el('canvas','sketch');
 cv.id='activeCanvas';
 const paperQuestion=el('div','paper-question editor-only');
-paperQuestion.append(el('strong','','問題'),el('p','',item.question||'問題文は未登録。'));
+paperQuestion.append(el('strong','','問題'),el('p','',common));
 shell.append(paperQuestion,cv);
 const workspace=el('div','answer-workspace');
 workspace.append(shell);
@@ -1562,7 +1585,7 @@ paperQuestion.style.wordBreak='normal';
 paperQuestion.style.maxWidth='none';
 paperQuestion.querySelector('p').style.margin=(8*qScale)+'px 0 0';
 cv.style.width=w+'px';
-cv.style.height=Math.round(w*297/210)+'px'}zoom.onchange=applyZoom;
+cv.style.height=Math.round(w*paperH/3920)+'px'}zoom.onchange=applyZoom;
 
 const paperTouches=new Map();
 let paperGesture=null;
@@ -2127,7 +2150,7 @@ pickShape.textContent=st?'図形選択済み ✓':'図形を選択';
 removeShape.disabled=!st||locked||!!st.fixed;
 angle.disabled=!st||locked||!!st.fixed||st.shape!=='line';
 if(st?.shape==='line'){const [a,b]=st.points;
-angle.value=String(Math.round(Math.atan2((b.y-a.y)*5546,(b.x-a.x)*3920)*180/Math.PI))};
+angle.value=String(Math.round(Math.atan2((b.y-a.y)*paperH,(b.x-a.x)*3920)*180/Math.PI))};
 syncShapeColor();
 shapeLock.disabled=!st||locked;
 shapeLock.textContent=st?.fixed?'図形の固定解除':'図形を固定';
@@ -2154,11 +2177,11 @@ dist=st.shape==='dot'?Math.max(0,q-rad):Math.abs(q-rad)}if(dist<=tol+(st.width||
 best=st}}return best}function startGesture(){const ps=[...fingers.values()];
 if(!selectedShape||selectedShape.fixed||!ps.length){gesture=null;
 return}const a=ps[0],b=ps[1]||a;
-gesture={points:selectedShape.points.map(p=>({...p})),center:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},dist:Math.hypot((a.x-b.x)*3920,(a.y-b.y)*5546),count:ps.length}}function moveGesture(){if(!gesture||!selectedShape||selectedShape.fixed)return;
+gesture={points:selectedShape.points.map(p=>({...p})),center:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},dist:Math.hypot((a.x-b.x)*3920,(a.y-b.y)*paperH),count:ps.length}}function moveGesture(){if(!gesture||!selectedShape||selectedShape.fixed)return;
 const ps=[...fingers.values()],a=ps[0],b=ps[1]||a;
 if(!a)return;
 const c={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
-const scale=gesture.count>1&&gesture.dist>1?Math.max(.05,Math.min(20,Math.hypot((a.x-b.x)*3920,(a.y-b.y)*5546)/gesture.dist)):1;
+const scale=gesture.count>1&&gesture.dist>1?Math.max(.05,Math.min(20,Math.hypot((a.x-b.x)*3920,(a.y-b.y)*paperH)/gesture.dist)):1;
 const center=gesture.count>1?{x:(gesture.points[0].x+gesture.points.at(-1).x)/2,y:(gesture.points[0].y+gesture.points.at(-1).y)/2}:gesture.center;
 const dest=gesture.count>1?center:c;
 selectedShape.points=gesture.points.map(p=>({x:dest.x+(p.x-center.x)*scale,y:dest.y+(p.y-center.y)*scale}));
@@ -2196,8 +2219,8 @@ strokes.splice(strokes.indexOf(selectedShape),1);
 selectShape(null);
 saveDrawing()};
 angle.oninput=()=>{if(locked||!selectedShape||selectedShape.fixed||selectedShape.shape!=='line')return;
-const [a,b]=selectedShape.points,cx=(a.x+b.x)/2,cy=(a.y+b.y)/2,len=Math.hypot((b.x-a.x)*3920,(b.y-a.y)*5546)/2,q=+angle.value*Math.PI/180;
-selectedShape.points=[{x:cx-len*Math.cos(q)/3920,y:cy-len*Math.sin(q)/5546},{x:cx+len*Math.cos(q)/3920,y:cy+len*Math.sin(q)/5546}];
+const [a,b]=selectedShape.points,cx=(a.x+b.x)/2,cy=(a.y+b.y)/2,len=Math.hypot((b.x-a.x)*3920,(b.y-a.y)*paperH)/2,q=+angle.value*Math.PI/180;
+selectedShape.points=[{x:cx-len*Math.cos(q)/3920,y:cy-len*Math.sin(q)/paperH},{x:cx+len*Math.cos(q)/3920,y:cy+len*Math.sin(q)/paperH}];
 paint()};
 angle.onchange=()=>saveDrawing();
 fullPNG.onclick=()=>{paint();
@@ -2211,7 +2234,7 @@ forward.disabled=locked||!future.length;
 }const r=find(item.id);
 if(r){r.item.image=cv.toDataURL('image/png');
 r.item.answerLocked=locked;
-r.item.canvasFormat='large-a4-v3';
+r.item.canvasFormat='large-a4-v3';r.item.paperHeight=paperH;
 r.item.editableStrokes=JSON.parse(JSON.stringify(strokes));
 r.item.editableBase=baseImage?.src||'';
 save()}};
@@ -2219,7 +2242,7 @@ const getRect=()=>cv.getBoundingClientRect();
 const point=e=>{const r=getRect();
 return {x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height}};
 const resize=()=>{cv.width=3920;
-cv.height=5546;
+cv.height=paperH;
 paint()};
 const inkLayer=document.createElement('canvas');
 const paint=()=>{if(inkLayer.width!==cv.width||inkLayer.height!==cv.height){inkLayer.width=cv.width;
@@ -2234,7 +2257,7 @@ ctx.globalCompositeOperation='source-over';
 ctx.globalAlpha=1;
 ctx.fillStyle='#fff';
 ctx.fillRect(0,0,cv.width,cv.height);
-ctx.drawImage(inkLayer,0,0)}ctx.globalCompositeOperation=st.eraser?'destination-out':'source-over';
+if(!baseImage)drawPrintedQuestions(ctx);ctx.drawImage(inkLayer,0,0)}ctx.globalCompositeOperation=st.eraser?'destination-out':'source-over';
 ctx.globalAlpha=st.alpha||1;
 ctx.strokeStyle=isAxis(st)?'#000000':st.color;
 ctx.fillStyle=isAxis(st)?'#000000':st.color;
@@ -2274,7 +2297,7 @@ ctx.globalCompositeOperation='source-over';
 ctx.globalAlpha=1;
 ctx.fillStyle='#fff';
 ctx.fillRect(0,0,cv.width,cv.height);
-ctx.drawImage(inkLayer,0,0)}ctx.globalAlpha=1;
+if(!baseImage)drawPrintedQuestions(ctx);ctx.drawImage(inkLayer,0,0)}ctx.globalAlpha=1;
 ctx.globalCompositeOperation='source-over'};
 
 function updateMode(){cv.classList.toggle('writing',writingMode);
@@ -2383,7 +2406,7 @@ if(i>=0)strokes.splice(i,1)}else{const p=st.points[0],d= Math.min(980, Math.max(
 let dx=d,dy=d;
 if(st.shape==='lineV')dx=0;
 if(st.shape==='lineH')dy=0;
-st.points=[{x:p.x-dx/3920,y:p.y-dy/5546},{x:p.x+dx/3920,y:p.y+dy/5546}];
+st.points=[{x:p.x-dx/3920,y:p.y-dy/paperH},{x:p.x+dx/3920,y:p.y+dy/paperH}];
 if(!strokes.includes(st))strokes.push(st);
 shape.value='select';
 selectShape(st)}}paint();
