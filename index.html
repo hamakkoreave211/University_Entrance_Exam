@@ -823,7 +823,8 @@ state.subjects[name].pale=seed.pale;
 
 if(!Array.isArray(state.books))state.books=[];
 if(!String(state.handover||'').includes('【全チャプター共通・参考書順と問題文】'))state.handover=(state.handover||'')+"\n\n"+"【全チャプター共通・参考書順と問題文】参考書掲載順を厳守し、chapterId と chapterOrder（文字列の連番）を登録する。まとめ・Quick Check・Go Ahead・問題編は番号込みの【】見出し。例題は小さい四角枠、演習は濃い灰緑色の四角塗りつぶしに白抜き小文字。例題と演習は同一項目で答案・採点は独立。問題画像のみ収録し、question と exerciseQuestion に原画像の設問・数式・条件・全小問を記録する。参照指示や創作問題で代用しない。本文のみのまとめには架空の設問を作らない。既存ID・保存キー・答案・採点履歴を維持する。";
-if(!String(state.handover||'').includes('【全問共通・回答用紙レイアウト改訂】'))state.handover=(state.handover||'')+"\n\n"+'【全問共通・回答用紙レイアウト改訂】 一点鎖線は丸括弧の小問のみ、太字・文字中央・右端まで。大問と共通文は線なし。問題ごとに独立した記述欄を設け、グラフ等は広くする。2%でも画面幅を下回らない。参考書原画像欄は非表示。既存答案を維持。';
+if(!String(state.handover||'').includes('【全問共通・回答用紙レイアウト改訂】'))state.handover=(state.handover||'')+"\n\n"+'【全問共通・回答用紙レイアウト改訂】 一点鎖線は丸括弧の小問と独立した【回答項目】に、中字・1行目の文字中央・右端まで。分類見出しと共通文は線なし。倍率変更時は問題文の折り返しを固定。問題ごとに独立した記述欄を設け、グラフ等は広くする。2%でも画面幅を下回らない。参考書原画像欄は非表示。既存答案を維持。';
+if(!String(state.handover||'').includes('【回答用紙・微調整20261205】'))state.handover=(state.handover||'')+'\n\n'+"【回答用紙・微調整20261205】 中字の一点鎖線を小問・独立回答項目の1行目中央から右端まで描く。分類見出し・共通文は線なし。数式付番は…①形式。参考書画像表示欄は撤廃し画像データは維持。倍率変更で問題文の折り返しを変えない。";
 const order=Object.keys(SEED.subjects),handover='引き継ぎメッセージ';
 let active=order[0],opened=null,selected=null,editingId=null;
 let canvas=null,ctx=null,strokes=[],drawing=false,strokecurrent=null,locked=false,grade=null;
@@ -1460,7 +1461,7 @@ function renderPairedLesson(item){
  for(const [key,label] of [['example','例題'],['exercise','演習']]){const b=el('button','btn'+(mode===key?' primary':''));b.append(el('span','textbook-label'+(key==='exercise'?' exercise-label':''),label));b.onclick=()=>{pairModes.set(item.id,key);render()};tabs.append(b)}wrap.append(tabs,renderLesson(mode==='exercise'?child:item));return wrap;
 }
 function renderLesson(item){
-const rawQuestion=String(item.question||'');
+const rawQuestion=String(item.question||'').replace(/(?:\.{1,3}|…+|⋯+)\s*([①②③④⑤⑥⑦⑧⑨⑩])/g,'…$1');
 const placeholder=/^\s*参考書画像(?:画像)?を参照(?:してにゃ)?[。！!]?\s*$/.test(rawQuestion);
 const qtext=placeholder?'':rawQuestion;
 const lines=qtext.split(/\n/).map(t=>t.trim()).filter(Boolean);
@@ -1469,10 +1470,10 @@ const headingRE=/^(?:【|\[[0-9]+\]|[0-9]+\s|チャレンジ)/;
 const multi=lines.length>1||subRE.test(lines[0]||'');
 const common=multi&&!headingRE.test(lines[0]||'')&&!subRE.test(lines[0]||'')?lines.shift():multi?'':qtext;
 const prompts=multi?lines:[];
-const rows=prompts.map((t,i)=>{const sub=subRE.test(t),heading=headingRE.test(t),next=prompts[i+1]||'';const group=heading&&(subRE.test(next)||headingRE.test(next)&&/^【①|^\[/.test(t));return {t,sub,group,weight:group?0.22:/グラフ|証明|確かめ/.test(t)?1.65:1};});
+const rows=prompts.map((t,i)=>{const heading=headingRE.test(t),next=prompts[i+1]||'';const group=heading&&(subRE.test(next)||/^【[①②③④⑤⑥⑦⑧⑨⑩]/.test(t)||/^\[[0-9]+\]/.test(t)||(/^【/.test(t)&&!!next&&!headingRE.test(next)));const sub=subRE.test(t)||(/^【.*】$/.test(t)&&!group);return {t,sub,group,weight:group?0.22:/グラフ|証明|確かめ/.test(t)?1.65:1};});
 const oldPaper=!!(item.editableStrokes?.length||item.editableBase||item.image&&!Array.isArray(item.editableStrokes));
 const paperH=oldPaper?(item.paperHeight||5546):Math.min(24000,Math.max(5546,Math.ceil(rows.reduce((n,r)=>n+r.weight,0)*1450)));
-function drawPrintedQuestions(c){if(!rows.length)return;c.save();c.fillStyle='#202020';c.font='100px sans-serif';c.textBaseline='top';const left=100,right=cv.width-45,lh=132;const layouts=rows.map(r=>{let lines=[],line='';for(const ch of r.t){if(c.measureText(line+ch).width>right-left-(r.sub?420:0)&&line){lines.push(line);line='';}line+=ch;}if(line)lines.push(line);return {...r,lines,h:lines.length*lh+65};});const used=layouts.reduce((n,r)=>n+r.h,0);const total=layouts.reduce((n,r)=>n+(r.group?0:r.weight),0)||1;const spare=Math.max(0,paperH-180-used);let y=90;for(const r of layouts){for(let i=0;i<r.lines.length;i++)c.fillText(r.lines[i],left,y+i*lh);if(r.sub){const last=r.lines.at(-1);const end=Math.min(right-250,left+c.measureText(last).width+45);const mid=y+(r.lines.length-1)*lh+50;c.beginPath();c.setLineDash([75,24,12,24]);c.strokeStyle='#303030';c.lineWidth=24;c.moveTo(end,mid);c.lineTo(right,mid);c.stroke();c.setLineDash([]);}y+=r.h+(r.group?0:spare*r.weight/total);}c.restore();}
+function drawPrintedQuestions(c){if(!rows.length)return;c.save();c.fillStyle='#202020';c.font='100px sans-serif';c.textBaseline='top';const left=100,right=cv.width-45,lh=132;const layouts=rows.map(r=>{let lines=[],line='';for(const ch of r.t){if(c.measureText(line+ch).width>right-left-(r.sub?420:0)&&line){lines.push(line);line='';}line+=ch;}if(line)lines.push(line);return {...r,lines,h:lines.length*lh+65};});const used=layouts.reduce((n,r)=>n+r.h,0);const total=layouts.reduce((n,r)=>n+(r.group?0:r.weight),0)||1;const spare=Math.max(0,paperH-180-used);let y=90;for(const r of layouts){for(let i=0;i<r.lines.length;i++)c.fillText(r.lines[i],left,y+i*lh);if(r.sub){const first=r.lines[0];const end=left+c.measureText(first).width+35;const mid=y+50;c.beginPath();c.setLineDash([75,24,12,24]);c.strokeStyle='#303030';c.lineWidth=14;c.moveTo(end,mid);c.lineTo(right,mid);c.stroke();c.setLineDash([]);}y+=r.h+(r.group?0:spare*r.weight/total);}c.restore();}
 strokes=[];
 drawing=false;
 locked=false;
@@ -1500,7 +1501,7 @@ a=section('② 説明＋実戦型ミニ演習');
 if(item.provenance)a.append(el('p','muted','出典・補足の区別：'+item.provenance));
 a.append(el('p','',item.description||'説明は未登録。'));
 
-appendReferenceImages(a,item,'questionImages','問題画像');
+// Question photos retained in data, not displayed.
 addLearningDemo(a,item);
 a.append(el('h4','','✍ 実戦型ミニ演習'));
 if(qtext)a.append(el('p','',common));else if(placeholder)a.append(el('p','muted','問題文データ未登録：修正用JSONを取り込んでください。'));
@@ -1580,17 +1581,23 @@ for(const [v,t] of [['fit','画面幅に合わせる'],['16','2%'],['24','3%'],[
 o.value=v;
 zoom.append(o)}zoom.value='fit';
 function applyZoom(){const w=Math.max(1,shell.clientWidth,zoom.value==='fit'?0:+zoom.value);
-paperQuestion.style.width=w+'px';
-const qScale=Math.max(0.85,w/794);
-paperQuestion.style.fontSize=(16*qScale)+'px';
+const qScale=w/794;
+// Fixed logical text width; scale the whole header without reflow.
+paperQuestion.style.width='794px';
+paperQuestion.style.fontSize='16px';
 paperQuestion.style.lineHeight='1.5';
-paperQuestion.style.padding=(12*qScale)+'px';
-paperQuestion.style.borderBottomWidth=qScale+'px';
+paperQuestion.style.padding='12px';
+paperQuestion.style.borderBottomWidth='1px';
 paperQuestion.style.whiteSpace='pre-wrap';
 paperQuestion.style.overflowWrap='anywhere';
 paperQuestion.style.wordBreak='normal';
 paperQuestion.style.maxWidth='none';
-paperQuestion.querySelector('p').style.margin=(8*qScale)+'px 0 0';
+paperQuestion.querySelector('p').style.margin='8px 0 0';
+paperQuestion.style.transformOrigin='top left';
+paperQuestion.style.transform='scale('+qScale+')';
+paperQuestion.style.marginBottom='0';
+paperQuestion.style.marginRight='0';
+if(paperQuestion.offsetHeight){paperQuestion.style.marginBottom=(paperQuestion.offsetHeight*(qScale-1))+'px';paperQuestion.style.marginRight=(w-794)+'px';}
 cv.style.width=w+'px';
 cv.style.height=Math.round(w*paperH/3920)+'px'}zoom.onchange=applyZoom;
 
@@ -1739,7 +1746,7 @@ a.append(actions);
 const model=el('div','model');
 model.hidden=true;
 model.append(el('strong','','模範解答'),el('p','',item.answer||'未登録'),el('strong','','解説'),el('p','',item.explanation||'未登録'));
-if(!item.noModel&&!item.exerciseImages)appendReferenceImages(model,item,'solutionImages','模範解答・解説画像');
+// Reference photos retained in data, not displayed.
 if(!item.noModel&&!item.exerciseImages)a.append(model);
 const status=el('p','muted','ペンで答案を書き、確定したら外部チャット係に採点を頼んでにゃ。');
 a.append(status);
