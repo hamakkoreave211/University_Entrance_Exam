@@ -447,7 +447,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 ><button class="btn primary" id="masterMergeBtn" type="button">ネコ飛鳥流大学受験マスター全体を読み込んで反映</button
 ></div
 ><p id="masterMergeStatus" class="import-status" role="status" aria-live="polite"></p
-></section
+><div style="margin-top:16px;border-top:1px solid #ccd5df;padding-top:12px"><h3>参考書データ一括追加・更新</h3><p>ChatGPTからコピーした追加用JSONを貼り付けてにゃ。既存の答案・進捗は変更しません。</p><textarea id="bulkText" rows="6" style="width:100%;box-sizing:border-box;font-size:16px" placeholder="追加用JSONをここに貼り付け"></textarea><button type="button" class="btn" id="bulkPaste">クリップボードから貼り付け</button> <button type="button" class="btn primary" id="bulkApply">確認して一括登録</button><p id="bulkStatus" role="status" aria-live="polite"></p></div></section
 ><div class="info" style="background:#edf7ff;border-color:#b7d6ee">ブラウザでの編集は端末内に自動保存されます。別端末やライブラリには自動反映されません。大事な学習記録は「全データ入りHTMLを書き出す」またはJSONバックアップで保存してください。</div
 ><div class="stats"><div class="stat"><b
 >7</b
@@ -2960,6 +2960,28 @@ setTimeout(()=>URL.revokeObjectURL(u),60000)}$('masterMergeBtn').onclick=()=>{co
 const status=$('masterMergeStatus');
 if(!file){status.textContent='まずマスター全体のHTML／JSONファイルを選んでにゃ。';
 return}importMasterFile(file,status)};
+
+function prepareBulk(raw, current){
+ const obj=JSON.parse(raw.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''));
+ if(obj.format!=='exam-material-v1'||!Array.isArray(obj.items)||!obj.items.length)throw Error('exam-material-v1 形式の items 配列が必要です');
+ const next=JSON.parse(JSON.stringify(current)), seen=new Set(); let added=0,updated=0,duplicates=0;
+ const fields=['title','level','source','sourceType','sourceImageIds','classification','page','description','provenance','question','answer','explanation','hint','quiz','quizAnswer','demoType'];
+ for(const entry of obj.items){
+  if(!entry||!order.includes(entry.subject)||typeof entry.category!=='string'||!entry.category.trim()||['__proto__','constructor','prototype'].includes(entry.category)||typeof entry.id!=='string'||!entry.id.trim()||typeof entry.title!=='string'||!entry.title.trim())throw Error('科目・カテゴリ・ID・タイトルを確認してください');
+  if(seen.has(entry.id))throw Error('入力内の重複ID：'+entry.id); seen.add(entry.id);
+  const dest=next.subjects[entry.subject].categories; let old=null,oldCat=null;
+  for(const sub of order)for(const [cat,arr] of Object.entries(next.subjects[sub].categories))for(const it of arr)if(it.id===entry.id){if(sub!==entry.subject)throw Error('別科目のIDと重複：'+entry.id);old=it;oldCat=cat;}
+  const data={};for(const k of fields)if(Object.hasOwn(entry,k)){if(typeof entry[k]!=='string')throw Error(k+' は文字列で指定してください');data[k]=entry[k];}
+  if(old){Object.assign(old,data);updated++;continue;}
+  if(Object.values(dest).flat().some(it=>duplicateMaterial(it,data,entry.subject))){duplicates++;continue;}
+  if(!Object.hasOwn(dest,entry.category))dest[entry.category]=[];
+  dest[entry.category].push({id:entry.id,sourceType:'参考書',demoType:'none',...data,mastery:'未学習',practiceDone:false,quizDone:false,note:'',image:'',answerHistory:[],answerLocked:false,judgment:null});added++;
+ }
+ return {next,added,updated,duplicates};
+}
+$('bulkPaste').onclick=async()=>{try{$('bulkText').value=await navigator.clipboard.readText();$('bulkStatus').textContent='貼り付け完了';}catch(e){$('bulkStatus').textContent='入力欄を長押しして手動で貼り付けてにゃ。';}};
+$('bulkApply').onclick=()=>{const status=$('bulkStatus');try{const result=prepareBulk($('bulkText').value,state);const msg='新規 '+result.added+' 件・更新 '+result.updated+' 件・重複除外 '+result.duplicates+' 件';if(!confirm(msg+'。登録しますか？'))return;localStorage.setItem(STORAGE,JSON.stringify(result.next));state=result.next;opened=null;selected=null;render();status.textContent='登録完了：'+msg;$('bulkText').value='';}catch(e){status.textContent='登録できません：'+e.message;}};
+
 $('saveBtn').onclick=()=>{save();
 render();
 alert('ブラウザ内に保存したにゃ！')};
