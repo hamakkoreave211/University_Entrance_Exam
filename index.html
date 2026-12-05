@@ -326,7 +326,7 @@ body.answer-open{overflow:hidden}
 .answer-actions>.btn{margin:0;min-height:44px}
 .answer-actions>.btn:first-child{grid-column:1/-1}
 .historybox>summary{cursor:pointer;font-weight:800;padding:10px 0}
-.answer-workspace.expanded .paper-question p,.answer-workspace.expanded .paper-question strong{white-space:pre;overflow-wrap:normal;word-break:normal;font-size:inherit;max-width:none}
+.answer-workspace.expanded .paper-question p,.answer-workspace.expanded .paper-question strong{white-space:pre-wrap;overflow-wrap:anywhere;word-break:normal;font-size:inherit;max-width:none}
 .answer-workspace.expanded .paper-question{overflow:visible;flex-shrink:0;-webkit-text-size-adjust:none;text-size-adjust:none}
 
 
@@ -792,11 +792,15 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
   "handover": "【公開用プログラム】学習データは端末のブラウザ内に保存する。既存の学習データはバックアップJSONから復元する。公開リポジトリに学習データをアップロードしない。採点依頼は一体型PNGをコピーし、ブラウザ版ChatGPTで貼り付けて送信する。採点結果はexam-grade-v1 JSONで取り込む。"
 }
 </script><script>
+(async()=>{
 const SEED=JSON.parse(document.getElementById('exam-ledger-data').textContent);
 const STORAGE='neko_exam_master_v1';
 let state=JSON.parse(JSON.stringify(SEED));
 try{let old=JSON.parse(localStorage.getItem(STORAGE));
 if(old?.format===SEED.format)state=old}catch(e){}
+let db;try{db=await new Promise((resolve,reject)=>{const r=indexedDB.open('neko_exam_master_db',1);r.onupgradeneeded=()=>r.result.createObjectStore('data');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});const old=await new Promise((resolve,reject)=>{const r=db.transaction('data').objectStore('data').get(STORAGE);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});if(old?.format===SEED.format)state=old;}catch(e){console.warn(e)}
+function persist(value){if(!db){return Promise.resolve().then(()=>localStorage.setItem(STORAGE,JSON.stringify(value)))}return new Promise((resolve,reject)=>{const t=db.transaction('data','readwrite');t.oncomplete=resolve;t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error);t.objectStore('data').put(value,STORAGE)})}
+
 if(!String(state.handover||'').includes('【採点結果クリップボード取り込み方式】'))state.handover=(state.handover||SEED.handover)+'\n\n'+'【採点結果クリップボード取り込み方式】コピー済みexam-grade-v1 JSONまたはPNG等の採点画像を直接読み取る。画像単体は問題ID・採点日・得点・判定・講評を確認入力して既存の検証・保存処理で登録する。手動貼り付けとJSONファイルも予備として維持する。採点係は完全なJSONをコピー可能な形式で出力し、画像データを省略しない。';
 
 if(!String(state.handover||'').includes('【採点依頼PNGコピー方式・最新優先】'))state.handover=(state.handover||SEED.handover)+"\n\n"+"【採点依頼PNGコピー方式・最新優先】一体型PNGをClipboardItemで画像としてコピーし、成功後に登録チャットへ遷移する。貼り付け対応は端末依存。コピー不可の場合はエラーを表示し、自動保存・遷移を行わない。HTTPS版をChromeで使用する。採点結果JSON形式は維持。";
@@ -827,7 +831,7 @@ const $=id=>document.getElementById(id),el=(tag,cls,text)=>{let x=document.creat
 if(cls)x.className=cls;
 if(text!==undefined)x.textContent=text;
 return x};
-const save=()=>{try{localStorage.setItem(STORAGE,JSON.stringify(state))}catch(e){alert('保存容量が足りません。不要な手書き画像を整理してバックアップしてください。')}};
+const save=()=>persist(state).catch(e=>{console.error(e);alert('保存できませんでした。現在のデータをJSONバックアップしてください。');return false});
 
 const classSubject=sub=>sub==='英語'||sub==='化学';
 const classCode=it=>['A','B','C','D'].includes(it.classification)?it.classification:'';
@@ -1311,7 +1315,7 @@ async function importMasterFile(file,status){
   const raw=await file.text();
 let obj;
 
-  if(file.name.toLowerCase().endsWith('.json')){obj=JSON.parse(raw.replace(/^\uFEFF/,''));if(obj?.format==='exam-material-v1'){applyBulkFile(obj,status);return;}}
+  if(file.name.toLowerCase().endsWith('.json')){obj=JSON.parse(raw.replace(/^\uFEFF/,''));if(obj?.format==='exam-material-v1'){await applyBulkFile(obj,status);return;}}
 
   else{const doc=new DOMParser().parseFromString(raw,'text/html');
 const node=doc.getElementById('exam-ledger-data');
@@ -1448,9 +1452,9 @@ d.showModal()}
 function appendReferenceImages(parent,item,field='referenceImages',label='参考書原画像'){for(const key of String(item[field]||'').split(',').filter(Boolean)){const src=state.referenceImageStore?.[key];if(!src||!src.startsWith('data:image/jpeg;base64,'))continue;const details=el('details','reference-photo');details.open=true;details.append(el('summary','',label+'（タップで開閉）'));const img=el('img');img.src=src;img.alt='参考書原画像';img.style.cssText='width:100%;height:auto;display:block;cursor:zoom-in';img.onclick=()=>{const d=el('dialog');d.style.cssText='max-width:96vw;max-height:95vh;width:96vw;padding:8px;overflow:auto';const close=el('button','btn','閉じる');close.onclick=()=>d.close();const zoom=el('img');zoom.src=src;zoom.style.cssText='width:100%;height:auto';zoom.onclick=()=>{zoom.style.width=zoom.style.width==='100%'?'200%':'100%'};d.append(close,zoom);document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal()};details.append(img);parent.append(details);}}
 const pairModes=new Map();
 function renderPairedLesson(item){
- if(!item.exerciseImages&&!item.exerciseQuestion&&!item.exerciseRecord)return renderLesson(item);
+ if(!item.exerciseImages&&!item.exerciseQuestion&&!item.exerciseRecord&&!/^例題\s*\d/.test(displayProblemTitle(item.title)))return renderLesson(item);
  if(!item.exerciseRecord)item.exerciseRecord={id:item.id+'-exercise',mastery:'未学習',practiceDone:false,quizDone:false,note:'',image:'',answerHistory:[],answerLocked:false,judgment:null};
- const child=item.exerciseRecord; Object.assign(child,{title:item.title.replace('例題','演習問題'),source:item.source,page:item.exercisePage||item.page,level:item.level,question:item.exerciseQuestion||child.question||'問題文は未登録。',questionImages:item.exerciseImages,description:'演習問題',noModel:true});
+ const child=item.exerciseRecord; Object.assign(child,{title:displayProblemTitle(item.title).replace('例題','演習問題'),source:item.source,page:item.exercisePage||item.page,level:item.level,question:item.exerciseQuestion||child.question||'問題文は未登録。',questionImages:item.exerciseImages,description:'演習問題',noModel:true});
  const wrap=el('div');const tabs=el('div','row pair-tabs');const mode=pairModes.get(item.id)||'example';
  for(const [key,label] of [['example','例題'],['exercise','演習']]){const b=el('button','btn'+(mode===key?' primary':''));b.append(el('span','textbook-label'+(key==='exercise'?' exercise-label':''),label));b.onclick=()=>{pairModes.set(item.id,key);render()};tabs.append(b)}wrap.append(tabs,renderLesson(mode==='exercise'?child:item));return wrap;
 }
@@ -1458,14 +1462,14 @@ function renderLesson(item){
 const rawQuestion=String(item.question||'');
 const placeholder=/^\s*参考書画像(?:画像)?を参照(?:してにゃ)?[。！!]?\s*$/.test(rawQuestion);
 const qtext=placeholder?'':rawQuestion;
-const parts=qtext.split(/(?=\([1-9]\))/).map(t=>t.trim()).filter(Boolean);
-const multi=/\([1-9]\)/.test(qtext)&&parts.length>1;
-const common=multi&&!/^\([1-9]\)/.test(parts[0])?parts.shift():multi?'':qtext;
+const parts=qtext.split(/\n(?=\s*(?:\([0-9]+\)|（[0-9]+）|【))/).map(t=>t.trim()).filter(Boolean);
+const multi=parts.length>1||/^\s*(?:\([0-9]+\)|（[0-9]+）|【)/.test(qtext);
+const common=multi&&! /^(?:\([0-9]+\)|（[0-9]+）|【)/.test(parts[0]||'')?parts.shift():multi?'':qtext;
 const prompts=multi?parts:[];
 const oldPaper=!!(item.image||item.editableStrokes?.length);
 const paperH=oldPaper?(item.paperHeight||5546):prompts.length>7?11092:5546;
 const paperWeights=prompts.map(t=>/グラフ|証明|確かめ|方程式|軸と頂点/.test(t+' '+common)?1.6:1);
-function drawPrintedQuestions(c){if(!prompts.length)return;c.save();c.fillStyle='#202020';c.font='80px sans-serif';c.textBaseline='top';let y=90;const total=paperWeights.reduce((a,b)=>a+b,0);for(let i=0;i<prompts.length;i++){let line='';for(const ch of prompts[i]){if(ch==='\n'||c.measureText(line+ch).width>cv.width-220){c.fillText(line,100,y);y+=100;line='';if(ch==='\n')continue;}line+=ch;}c.fillText(line,100,y);y=90+(paperH-180)*paperWeights.slice(0,i+1).reduce((a,b)=>a+b,0)/total;}c.restore();}
+function drawPrintedQuestions(c){if(!prompts.length)return;c.save();c.fillStyle='#202020';c.font='80px sans-serif';c.textBaseline='top';let y=90;const total=paperWeights.reduce((a,b)=>a+b,0);for(let i=0;i<prompts.length;i++){let line='';for(const ch of prompts[i]){if(ch==='\n'||c.measureText(line+ch).width>cv.width-220){c.fillText(line,100,y);y+=100;line='';if(ch==='\n')continue;}line+=ch;}c.fillText(line,100,y);const end=Math.min(cv.width-100,100+c.measureText(line).width+35);c.beginPath();c.setLineDash([55,18,7,18]);c.strokeStyle='#777';c.lineWidth=3;c.moveTo(end,y+85);c.lineTo(cv.width-100,y+85);c.stroke();c.setLineDash([]);y=90+(paperH-180)*paperWeights.slice(0,i+1).reduce((a,b)=>a+b,0)/total;}c.restore();}
 strokes=[];
 drawing=false;
 locked=false;
@@ -1571,7 +1575,7 @@ syncPalette()};
 const zoom=el('select','editor-only');
 for(const [v,t] of [['fit','画面幅に合わせる'],['16','2%'],['24','3%'],['40','5%'],['79','10%'],['159','20%'],['238','30%'],['397','50%'],['596','75%'],['794','A4相当 100%'],['993','125%'],['1191','150%'],['1588','200%'],['1985','250%'],['2382','300%'],['3176','400%'],['4764','600%'],['6352','800%'],['9528','1200%'],['12704','1600%'],['17320','2181%']]){const o=el('option','',t);
 o.value=v;
-zoom.append(o)}zoom.value='4764';
+zoom.append(o)}zoom.value='fit';
 function applyZoom(){const w=zoom.value==='fit'?Math.max(1,shell.clientWidth):+zoom.value;
 paperQuestion.style.width=w+'px';
 const qScale=w/794;
@@ -1579,8 +1583,8 @@ paperQuestion.style.fontSize=(16*qScale)+'px';
 paperQuestion.style.lineHeight='1.5';
 paperQuestion.style.padding=(12*qScale)+'px';
 paperQuestion.style.borderBottomWidth=qScale+'px';
-paperQuestion.style.whiteSpace='pre';
-paperQuestion.style.overflowWrap='normal';
+paperQuestion.style.whiteSpace='pre-wrap';
+paperQuestion.style.overflowWrap='anywhere';
 paperQuestion.style.wordBreak='normal';
 paperQuestion.style.maxWidth='none';
 paperQuestion.querySelector('p').style.margin=(8*qScale)+'px 0 0';
@@ -1900,7 +1904,7 @@ const prev=r.item.practiceDone,judgment=r.item.judgment;
 r.item.answerHistory.push(entry);
 r.item.practiceDone=!!prev||d.result==='正解';
 r.item.judgment=null;
-try{localStorage.setItem(STORAGE,JSON.stringify(state))}catch(e){r.item.answerHistory.pop();
+try{await persist(state)}catch(e){r.item.answerHistory.pop();
 r.item.practiceDone=prev;
 r.item.judgment=judgment;
 throw Error('保存容量不足。バックアップしてにゃ')}item.answerHistory=r.item.answerHistory;
@@ -2328,7 +2332,7 @@ updateMode()}
 const setWritingMode=v=>{if(v){
 if(!workspace.classList.contains('expanded')){
  window.history.pushState({...window.history.state,nekoAnswer:item.id},'',window.location.href);
- answerBackHandler=()=>{try{if(!locked)saveDrawing(false)}finally{closeWorkspace(true)}};
+ answerBackHandler=()=>{try{if(!locked&&(strokes.length||baseImage))saveDrawing(false)}finally{closeWorkspace(true)}};
  window.addEventListener('popstate',answerBackHandler);
 }
 workspace.classList.add('expanded');
@@ -3037,14 +3041,14 @@ function prepareBulk(raw, current){
  if(obj.referenceImageStore){next.referenceImageStore={...(next.referenceImageStore||{})};for(const [key,value] of Object.entries(obj.referenceImageStore)){if(!/^[a-zA-Z0-9_-]+$/.test(key)||typeof value!=='string'||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(value))throw Error('画像データ形式が不正です');next.referenceImageStore[key]=value;}}
  return {next,added,updated,duplicates};
 }
-function applyBulkFile(obj,status){
+async function applyBulkFile(obj,status){
  const result=prepareBulk(JSON.stringify(obj),state);
  const msg='新規 '+result.added+' 件・更新 '+result.updated+' 件・重複除外 '+result.duplicates+' 件';
  if(!confirm(msg+'。登録しますか？')){status.textContent='登録を中止しました。';return;}
- localStorage.setItem(STORAGE,JSON.stringify(result.next));state=result.next;opened=null;selected=null;render();status.textContent='登録完了：'+msg;$('masterMergeFile').value='';
+ await persist(result.next);state=result.next;opened=null;selected=null;render();status.textContent='登録完了：'+msg;$('masterMergeFile').value='';
 }
 
-$('saveBtn').onclick=()=>{save();
+$('saveBtn').onclick=async()=>{if(await save()===false)return;
 render();
 alert('ブラウザ内に保存したにゃ！')};
 $('jsonBtn').onclick=()=>download(JSON.stringify(state,null,2),'ネコ飛鳥流大学受験マスター_バックアップ.json','application/json');
@@ -3064,13 +3068,14 @@ if(!f)return;
 const d=JSON.parse(await f.text());
 if(d.format!==SEED.format||!d.subjects||!Object.keys(SEED.subjects).every(k=>d.subjects[k]?.categories))throw Error('大学受験マスターのバックアップではありません');
 if(!confirm('現在の学習データをバックアップの内容に置き換えます。よろしいですか？'))return;
-localStorage.setItem(STORAGE,JSON.stringify(d));
+await persist(d);
 location.reload()}catch(e){alert('復元失敗：'+e.message)}finally{restoreFile.value=''}};
 $('resetBtn').onclick=()=>{if(!confirm('初期状態に戻す？手書き画像も消えるので、先にバックアップを推奨するにゃ。'))return;
 state=JSON.parse(JSON.stringify(SEED));
 save();
 render()};
 render();
+})().catch(e=>{console.error(e);alert('起動に失敗しました：'+e.message)});
 
 </script><script>
 (()=>{const vv=window.visualViewport;if(!vv)return;const resize=()=>{document.documentElement.style.setProperty('--grade-visible-height',Math.floor(vv.height)+'px')};vv.addEventListener('resize',resize);resize()})();
