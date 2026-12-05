@@ -418,9 +418,15 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 .answer-workspace.expanded .sketch-shell{background:#e8edf2!important}.answer-workspace.expanded .paper-inner{background:white;overflow:hidden}.answer-workspace.expanded .sketch{flex:none!important;transform:none!important;position:relative!important}
 
 .answer-workspace.expanded .paper-inner{display:block!important;box-sizing:border-box;align-self:flex-start;min-height:0!important;margin:0!important;padding:0!important;border:0!important}.answer-workspace.expanded .sketch-shell.position-fixed{overflow:hidden!important}
+
+/* P11: fixed viewing window; only the document inside it changes scale. */
+.answer-workspace.expanded .sketch-shell{flex:1 1 0!important;width:100%!important;min-height:0!important;min-width:0!important;box-sizing:border-box!important;background:#fff!important;border:4px solid #a7b0ba!important;overflow:auto!important;overscroll-behavior:contain;touch-action:none!important;scrollbar-width:none;overflow-anchor:none}
+.answer-workspace.expanded .sketch-shell::-webkit-scrollbar{display:none}
+.answer-workspace.expanded .sketch-shell.position-fixed{overflow:hidden!important;border-color:#a7b0ba!important;box-shadow:none!important}
+.answer-workspace.expanded .paper-inner{outline:1px solid #d5dbe1;outline-offset:-1px;background:#fff!important}
 </style></head
 ><body
-><main class="wrap"><header class="hero"><div class="eyebrow">NEKO ASUKA · UNIVERSITY ENTRANCE EXAM MASTER · v20261205-P10</div
+><main class="wrap"><header class="hero"><div class="eyebrow">NEKO ASUKA · UNIVERSITY ENTRANCE EXAM MASTER · v20261205-P11</div
 ><h1
 >ネコ飛鳥流大学受験マスター 🎓</h1
 ><p
@@ -832,6 +838,7 @@ function applyOfficialHandover(value){const block="【全科目・全参考書�
 state.handover=applyOfficialHandover(state.handover);
 {const note='【P8】筆記・移動モードを維持し、両モードで2本指ピンチを許可。筆記中は1本指で用紙を移動しない。実機確認待ち。';if(!state.handover.includes(note))state.handover+='\n\n'+note;}
 {const note='【P10】用紙と筆記領域の寸法を統一し、外側は非筆記余白。現在のモードを表示、診断撤去、2〜3000％拡縮。P9の筆記イベントを維持。実機確認待ち。';if(!state.handover.includes(note))state.handover+='\n\n'+note;}
+{const note='【P11】固定白色ビューポートと灰色外枠。内部用紙のみ拡縮・縦横移動、2指の中心を基準に拡縮移動。筆記座標・保存方式維持。用紙外は非筆記。実機確認待ち。';if(!state.handover.includes(note))state.handover+='\n\n'+note;}
 const order=Object.keys(SEED.subjects),handover='引き継ぎメッセージ';
 let active=order[0],opened=null,selected=null,editingId=null;
 let canvas=null,ctx=null,strokes=[],drawing=false,strokecurrent=null,locked=false,grade=null;
@@ -1610,6 +1617,8 @@ cv.style.height=Math.round(w*paperH/3920)+'px';cv.style.setProperty('width',w+'p
 const fitPaper=el('button','btn editor-only','画面幅に合わせる');fitPaper.type='button';fitPaper.onclick=()=>{zoom.value='fit';applyZoom();shell.scrollLeft=0;shell.scrollTop=0;updateMode();};
 
 queueMicrotask(()=>{if(zoom.parentNode)zoom.after(fitPaper);});
+if(typeof ResizeObserver!=='undefined'){const viewObserver=new ResizeObserver(()=>{if(workspace.classList.contains('expanded')&&zoom.value==='fit'&&shell.clientWidth>0&&Math.abs(cv.getBoundingClientRect().width-shell.clientWidth)>1)applyZoom();});viewObserver.observe(shell);}
+
 const paperTouches=new Map();
 let paperGesture=null;
 
@@ -2470,7 +2479,7 @@ for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lost
    if(type==='pointermove')cv.onpointermove(e);
    else {if(type==='pointerup'&&drawing&&drawPointer===e.pointerId&&strokecurrent?.shape==='free')strokecurrent.points.push(point(e));finish(e);}
   }
-  showDiag(e);
+
  },true);
 }
 
