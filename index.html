@@ -418,7 +418,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 .answer-workspace.expanded .sketch-shell{background:#aab4bf!important}.answer-workspace.expanded .paper-inner{background:white;overflow:hidden}.answer-workspace.expanded .sketch{flex:none!important;transform:none!important;position:relative!important}
 </style></head
 ><body
-><main class="wrap"><header class="hero"><div class="eyebrow">NEKO ASUKA · UNIVERSITY ENTRANCE EXAM MASTER · v20261205-P7</div
+><main class="wrap"><header class="hero"><div class="eyebrow">NEKO ASUKA · UNIVERSITY ENTRANCE EXAM MASTER · v20261205-P8</div
 ><h1
 >ネコ飛鳥流大学受験マスター 🎓</h1
 ><p
@@ -828,6 +828,7 @@ if(!String(state.handover||'').includes('【全問共通・回答用紙レイア
 if(!String(state.handover||'').includes('【回答用紙・微調整20261205】'))state.handover=(state.handover||'')+'\n\n'+"【回答用紙・微調整20261205】 中字の一点鎖線を小問・独立回答項目の1行目中央から右端まで描く。分類見出し・共通文は線なし。数式付番は…①形式。参考書画像表示欄は撤廃し画像データは維持。倍率変更で問題文の折り返しを変えない。";
 function applyOfficialHandover(value){const block="【全科目・全参考書共通／正式仕様20261205】\n本項は過去の回答用紙・問題追加・更新運用の記述と矛盾する場合に優先する。今後追加・修正する全科目・全参考書の全問題に適用する。\n・共通問題文と分類見出しには一点鎖線を引かない。番号付き小問と独立した回答項目（【f(2)】等）には、中字の一点鎖線を問題文の1行目の文字の高さ中央から右端ギリギリまで引く。複数行でも1行目の横から引く。\n・問題ごとに独立した回答スペースを設け、想定記述量に応じ縦幅を調整する。最小2%を含む全倍率で回答用紙の全範囲を有効活用し、横幅・縦幅をバランスよく配分する。拡大縮小時は問題文の折り返しと筆記・鎖線との相対位置を維持する。問題文の欠落・重複・重なり・切れを防ぐ。\n・数式の付番がある場合は…①、…②の形式に統一。例題は四角枠、演習は塗りつぶし・白抜き文字で、対応する例題と同じ学習項目に配置し答案・採点は独立させる。動く丸印と例題ラベルの高さは学習項目タイトル1行目の中央に合わせる。学習タイトルの文言は変更しない。\n・参考書画像の表示欄は不要。既存画像データは保持し、問題文・条件・数式・全小問を正確に登録する。判読不能・未登録の問題は番号を示して再送依頼し、参照指示や創作問題で代用しない。\n・既存ID・保存キー・進捗・手書き答案・採点履歴・メモ・チャットURLを維持する。\n・内容更新ごとにライブラリ正式マスター「☆ネコ飛鳥流大学受験マスター.html」を同名上書きし、引き継ぎメッセージ欄を更新し、関連ファイルを添付する。index.html修正時は最新版HTML、必要時のJSON、GitHubアップロード先 https://github.com/hamakkoreave211/University_Entrance_Exam/upload/main と最新起動リンク https://hamakkoreave211.github.io/University_Entrance_Exam/ （更新ごとにキャッシュ回避用バージョンを付与）を提示する。ブラウザ上の実機確認はユーザーが行う。公開リポジトリには個人の学習データを含めない。\n【正式仕様20261205・終了】";const old=String(value||"");const axisNote="【座標軸描画・20261205】2D・3D座標軸は中字（答案一点鎖線と同じ基準14）、新規タップ配置は従来の2倍。正方向矢印を保持し、軸名x・y・zを先端付近に配置。図形の拡大縮小に軸線・矢印・軸名を比例連動させる。既存答案は削除しない。";const merged=old.includes(block)?old:old.trim()+"\n\n"+block;const withAxis=merged.includes(axisNote)?merged:merged+"\n\n"+axisNote;const shapeNote="【図形描画・20261205】全図形の線は座標軸と同じ中字14を基準とする。直線系・座標軸の初期サイズは維持し、塗り丸・円・四角・三角は座標軸上で自然な小型サイズにする。小型図形は中心周辺に約94 CSS px四方の非表示選択領域を確保し、移動・ピンチ拡大縮小を可能にする。既存図形の座標・答案データは保持する。index.html修正ごとに引き継ぎ欄にも反映する。";const withShapes=withAxis.includes(shapeNote)?withAxis:withAxis+"\n\n"+shapeNote;const latest="【図形微調整・20261205】旧図形仕様より優先。縦線も他の直線と同じ中字14。塗り丸と通常円は同じ初期直径。小型図形の透明選択領域は縦横5倍（470 CSS px四方相当）。選択済み図形のみ移動・拡大縮小し、別図形は図形を選択ボタンで選び直す。重複領域では実線・実図形への近さを優先する。既存答案は維持する。";const prev=withShapes.includes(latest)?withShapes:withShapes+"\n\n"+latest;const lineNote="【斜線・塗り丸改良20261205】斜線は4方向（↗↘↖↙）、線タイプ選択メニューで5度刻みの角度を指定して新規配置する。独立した直線角度スライダーは廃止。塗り丸は通常円の外径と一致するよう線幅の半分を半径に加える。既存図形は維持。";const prior=prev.includes(lineNote)?prev:prev+"\n\n"+lineNote;const rotationNote="【斜線回転・20261205】旧斜線仕様より優先。先頭の直線コマンドと5度刻み角度選択を廃止。斜線4方向は初期45度、選択後の2本指回転で各方向0〜90度の連続角度調整、ピンチ拡縮も維持。既存直線・斜線データは保持。選択メニューのイベント伝播を抑制し意図しない閉鎖を防ぐ。";const rot=prior.includes(rotationNote)?prior:prior+"\n\n"+rotationNote;const note='【回答欄操作改良20261205】移動モードは縦横スクロール、用紙倍率プルダウンを常設しピンチ拡縮対応。通常ペンはスライダー50%で中字14、100%で太字28。自由筆記線も選択・移動・拡縮可能（消しゴム跡除外）。複製は元の線幅を保持し直線は重ならない方向へずらす。基準図形ボタン再押下で解除。図形線幅スライダー撤去。既存答案を維持。';const mergedNote=rot.includes(note)?rot:rot+'\n\n'+note;const viewNote='【確定答案閲覧20261205】答案ロックは編集のみ禁止。大型答案を開くボタンまたは答案タップで閲覧し、縦横移動・用紙ピンチ拡縮・倍率プルダウン・PNG保存を許可。筆記・消去・図形編集・履歴操作は禁止。既存答案を維持。';const finalNote=mergedNote.includes(viewNote)?mergedNote:mergedNote+'\n\n'+viewNote;const progressNote='【学習構成・採点OCR改良20261205】全科目共通で①学習項目、②説明＋実戦型ミニ演習（公式・重要ポイント含む）、③理解度・メモに統一。旧ミニ問題欄は撤廃し旧データは保持。学習済みは②演習完了と③理解済みの2条件のみ。採点OCRは点の文字を含む得点表記を複数領域で確認し、正解なのに得点と満点が異なる場合や候補不一致は手入力確認とする。旧仕様より優先。';const cleaned=finalNote.replaceAll('②手書き演習・④ミニ問題・⑤理解済みの3条件達成','②手書き演習・③理解済みの2条件達成');const base=cleaned.includes(progressNote)?cleaned:cleaned+'\n\n'+progressNote;const repairNote='【回答操作・OCR再改良20261205】倍率プルダウンを閲覧時も表示し用紙幅を明示固定。通常ペン線幅を従来の3倍（新規筆記）。自由筆記線は図形・筆記線を選択ボタンから1画単位で移動・固定解除。位置合わせの操作説明を追加。採点OCRは数字とスラッシュ限定の追加認識を行い、不一致は手入力確認。';const paperPrev=base.includes(repairNote)?base:base+'\n\n'+repairNote;const paperLatest='【筆記範囲・解答欄拡大・OCR20261205】通常ペンの旧100%を新50%、旧2倍を新100%とする。用紙幅は画面幅以上とし全面を筆記対象とする。解答欄を拡大ボタンでツール・履歴・倍率欄を折りたたみ、再押下で復帰。採点画像は緑色の得点行を抽出して追加認識し、未確定値は手入力確認。既存答案・保存キー維持。';const priorPaper=paperPrev.includes(paperLatest)?paperPrev:paperPrev+'\n\n'+paperLatest;const pinchNote='【回答欄折りたたみ・ピンチ20261205】上部ボタンでツール欄を折りたたみ・復元。上部倍率プルダウンは撤去し、移動モードと折りたたみ中の2本指で用紙拡縮、折りたたみ中の筆記モードは1本指筆記と2本指拡縮を区別。画面幅未満への縮小も許可。既存答案・OCR処理は維持。';return priorPaper.includes(pinchNote)?priorPaper:priorPaper+'\n\n'+pinchNote;}
 state.handover=applyOfficialHandover(state.handover);
+{const note='【P8】筆記・移動モードを維持し、両モードで2本指ピンチを許可。筆記中は1本指で用紙を移動しない。実機確認待ち。';if(!state.handover.includes(note))state.handover+='\n\n'+note;}
 const order=Object.keys(SEED.subjects),handover='引き継ぎメッセージ';
 let active=order[0],opened=null,selected=null,editingId=null;
 let canvas=null,ctx=null,strokes=[],drawing=false,strokecurrent=null,locked=false,grade=null;
@@ -1603,7 +1604,7 @@ paperQuestion.style.marginRight='0';
 if(paperQuestion.offsetHeight){paperQuestion.style.marginBottom=(paperQuestion.offsetHeight*(qScale-1))+'px';paperQuestion.style.marginRight=(w-794)+'px';}
 cv.style.display='block';cv.style.minWidth=w+'px';cv.style.maxWidth='none';cv.style.width=w+'px';
 cv.style.height=Math.round(w*paperH/3920)+'px';cv.style.setProperty('width',w+'px','important');cv.style.setProperty('height',Math.round(w*paperH/3920)+'px','important')}zoom.onchange=applyZoom;
-const fitPaper=el('button','btn editor-only','画面幅に合わせる');fitPaper.type='button';fitPaper.onclick=()=>{zoom.value='fit';applyZoom();shell.scrollLeft=0;};
+const fitPaper=el('button','btn editor-only','画面幅に合わせる');fitPaper.type='button';fitPaper.onclick=()=>{zoom.value='fit';applyZoom();shell.scrollLeft=0;shell.scrollTop=0;updateMode();};
 
 queueMicrotask(()=>{if(zoom.parentNode)zoom.after(fitPaper);});
 const paperTouches=new Map();
@@ -1621,13 +1622,13 @@ const r=cv.getBoundingClientRect();
 const x=b?(a.x+b.x)/2:a.x,y=b?(a.y+b.y)/2:a.y;
 paperGesture={x,y,left:shell.scrollLeft,top:shell.scrollTop,w:r.width,dist:b?Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)):0,u:(x-r.left)/r.width,v:(y-r.top)/r.height};
 }
-function paperMoveMode(){return workspace.classList.contains('expanded')&&(locked||!writingMode||workspace.classList.contains('paper-maximized'))}
+function paperMoveMode(){return workspace.classList.contains('expanded')}
 const paperPending=new Map();let paperPinching=false;
 shell.addEventListener('pointerdown',e=>{if(!paperMoveMode()||e.pointerType!=='touch')return;
-if(writingMode&&!locked&&workspace.classList.contains('paper-maximized')&&!paperPinching){paperPending.set(e.pointerId,{x:e.clientX,y:e.clientY});if(paperPending.size<2)return;paperPinching=true;if(drawing){const i=strokes.indexOf(strokecurrent);if(i>=0)strokes.splice(i,1);drawing=false;drawPointer=null;strokecurrent=null;paint();}fingers.clear();gesture=null;activePointers.clear();for(const [id,p] of paperPending){paperTouches.set(id,p);try{shell.setPointerCapture(id)}catch{}}}
+if(writingMode&&!locked&&!paperPinching){paperPending.set(e.pointerId,{x:e.clientX,y:e.clientY});if(paperPending.size<2)return;paperPinching=true;if(drawing){const i=strokes.indexOf(strokecurrent);if(i>=0)strokes.splice(i,1);drawing=false;drawPointer=null;strokecurrent=null;paint();}fingers.clear();gesture=null;activePointers.clear();for(const [id,p] of paperPending){paperTouches.set(id,p);try{shell.setPointerCapture(id)}catch{}}}
 e.preventDefault();
 e.stopPropagation();
-shell.setPointerCapture(e.pointerId);
+try{shell.setPointerCapture(e.pointerId)}catch{}
 paperTouches.set(e.pointerId,{x:e.clientX,y:e.clientY});
 resetPaperGesture()},true);
 
@@ -1638,7 +1639,7 @@ paperTouches.set(e.pointerId,{x:e.clientX,y:e.clientY});
 const g=paperGesture,pts=[...paperTouches.values()];
 if(!g)return;
 const a=pts[0],b=pts[1];
-if(!b){if(paperPinching)return;shell.scrollLeft=g.left+g.x-a.x;
+if(!b){if(paperPinching||writingMode&&!locked)return;shell.scrollLeft=g.left+g.x-a.x;
 shell.scrollTop=g.top+g.y-a.y;
 return}if(!g.dist){resetPaperGesture();
 return}const x=(a.x+b.x)/2,y=(a.y+b.y)/2;
@@ -2345,7 +2346,7 @@ shell.classList.toggle('writing',writingMode);
 modeBtn.textContent=writingMode?'移動モード':'筆記モード';
 compactMode.textContent=writingMode?"固定解除・移動":"位置固定・筆記";
 shell.classList.toggle("position-fixed",writingMode);
-compactMode.disabled=locked;
+compactMode.disabled=locked;for(const b of [compactMode,modeBtn]){b.style.background=writingMode?'#1755cc':'';b.style.color=writingMode?'#fff':'';b.setAttribute('aria-pressed',String(writingMode));}
 sketchHint.textContent=locked?'🔒 確定済み答案：閲覧・ピンチ拡縮・縦横移動・PNG保存可':workspace.classList.contains('expanded')?(writingMode?'筆記モード：書き込み可能。移動モードで用紙をスクロール。':'移動モード：1本指でスクロール、2本指で用紙を拡大・縮小。'):'答案欄をタップしてA4編集画面を開くにゃ。'}
 let answerBackHandler=null;
 function closeWorkspace(fromBack=false){
@@ -2934,6 +2935,7 @@ if(!state.handover.includes('【A4答案操作仕様】'))state.handover+='\n\n�
 if(!state.handover.includes(marker))state.handover+='\n\n'+marker+' 全6教科共通。出典・ページ・参考書の問題区分・番号・題名・小問を学習項目名に記録する（例：赤チャート p.116／重要例題52 おき換えの利用(1)）。独自IDは内部保存専用とし変更しない。採点画像には出典・問題名・採点日・得点・満点・判定を表示。OCRは問題名と出典を照合し、不明時は確認する。旧ID形式のJSONも受け付ける。得点と満点はスラッシュなしで横並び、判定と登録ボタンは別行。旧仕様と矛盾する場合は本項を優先。';
 
  state.handover=applyOfficialHandover(state.handover);
+{const note='【P8】筆記・移動モードを維持し、両モードで2本指ピンチを許可。筆記中は1本指で用紙を移動しない。実機確認待ち。';if(!state.handover.includes(note))state.handover+='\n\n'+note;}
  const card=el('section','handover-card dark');
 
  const handoverHeading=el('h3','handover-toggle-heading','📋 引き継ぎ本文（タップで編集／編集欄の外をタップして閲覧に戻る）');
