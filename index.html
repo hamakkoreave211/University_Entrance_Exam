@@ -415,9 +415,10 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 .answer-workspace.expanded.paper-maximized .answer-scrollbar{flex-wrap:wrap;padding:2px;gap:2px}
 .answer-workspace.expanded.paper-maximized .answer-scrollbar .btn{font-size:11px;padding:5px 6px;min-height:28px}
 .answer-workspace.expanded .sketch-shell{width:100%;box-sizing:border-box;min-width:0;touch-action:none!important;overflow:auto!important}.answer-workspace.expanded .sketch{touch-action:none!important}.answer-workspace.expanded .paper-zoom-control{display:none!important}.answer-workspace.expanded.paper-maximized .answer-scrollbar{flex-wrap:nowrap}.answer-workspace.expanded.paper-maximized .answer-scrollbar .btn{flex:1;white-space:normal}.answer-workspace.expanded.paper-maximized .answer-scrollbar .btn:nth-child(2){display:none}
+.answer-workspace.expanded .sketch-shell{background:#aab4bf!important}.answer-workspace.expanded .paper-inner{background:white;overflow:hidden}.answer-workspace.expanded .sketch{flex:none!important;transform:none!important;position:relative!important}
 </style></head
 ><body
-><main class="wrap"><header class="hero"><div class="eyebrow">NEKO ASUKA · UNIVERSITY ENTRANCE EXAM MASTER · v20261205-P6</div
+><main class="wrap"><header class="hero"><div class="eyebrow">NEKO ASUKA · UNIVERSITY ENTRANCE EXAM MASTER · v20261205-P7</div
 ><h1
 >ネコ飛鳥流大学受験マスター 🎓</h1
 ><p
@@ -1601,8 +1602,10 @@ paperQuestion.style.marginBottom='0';
 paperQuestion.style.marginRight='0';
 if(paperQuestion.offsetHeight){paperQuestion.style.marginBottom=(paperQuestion.offsetHeight*(qScale-1))+'px';paperQuestion.style.marginRight=(w-794)+'px';}
 cv.style.display='block';cv.style.minWidth=w+'px';cv.style.maxWidth='none';cv.style.width=w+'px';
-cv.style.height=Math.round(w*paperH/3920)+'px'}zoom.onchange=applyZoom;
+cv.style.height=Math.round(w*paperH/3920)+'px';cv.style.setProperty('width',w+'px','important');cv.style.setProperty('height',Math.round(w*paperH/3920)+'px','important')}zoom.onchange=applyZoom;
+const fitPaper=el('button','btn editor-only','画面幅に合わせる');fitPaper.type='button';fitPaper.onclick=()=>{zoom.value='fit';applyZoom();shell.scrollLeft=0;};
 
+queueMicrotask(()=>{if(zoom.parentNode)zoom.after(fitPaper);});
 const paperTouches=new Map();
 let paperGesture=null;
 
@@ -2270,7 +2273,7 @@ const diag=el('div','','筆記診断：用紙をタッチしてください');
 diag.style.cssText='position:fixed;bottom:8px;left:8px;right:8px;z-index:2147483647;background:#17212e;color:white;font:11px monospace;padding:5px;white-space:pre-wrap;pointer-events:none;display:none';
 workspace.append(diag);
 let diagPoint='未取得';
-function showDiag(e){if(!workspace.classList.contains('expanded')){diag.style.display='none';return;}const r=cv.getBoundingClientRect(),sr=shell.getBoundingClientRect();const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;diag.style.display='block';diag.textContent=`P6 ${e.type} ${e.target===cv?'canvas':e.target===shell?'shell':e.target.tagName} ${writingMode?'筆記':'移動'} ${locked?'LOCK':''}\n指 ${Math.round(e.clientX)},${Math.round(e.clientY)} 比率 ${x.toFixed(3)},${y.toFixed(3)}\ncanvas ${Math.round(r.width)}×${Math.round(r.height)} 左上 ${Math.round(r.left)},${Math.round(r.top)}\nscroll ${shell.scrollLeft},${shell.scrollTop} / ${shell.scrollWidth},${shell.scrollHeight}\n内部 ${cv.width}×${cv.height} 筆記座標 ${diagPoint} strokes ${strokes.length}`;}
+function showDiag(e){if(!workspace.classList.contains('expanded')){diag.style.display='none';return;}const r=cv.getBoundingClientRect(),sr=shell.getBoundingClientRect();const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;diag.style.display='block';diag.textContent=`P7 ${e.type} ${e.target===cv?'canvas':e.target===shell?'shell':e.target.tagName} ${writingMode?'筆記':'移動'} ${locked?'LOCK':''}\n指 ${Math.round(e.clientX)},${Math.round(e.clientY)} 比率 ${x.toFixed(3)},${y.toFixed(3)}\ncanvas ${Math.round(r.width)}×${Math.round(r.height)} 左上 ${Math.round(r.left)},${Math.round(r.top)}\nscroll ${shell.scrollLeft},${shell.scrollTop} / ${shell.scrollWidth},${shell.scrollHeight}\n内部 ${cv.width}×${cv.height} 筆記座標 ${diagPoint} strokes ${strokes.length}`;}
 for(const ev of ['pointerdown','pointermove','pointerup','pointercancel'])workspace.addEventListener(ev,showDiag,true);
 const getRect=()=>cv.getBoundingClientRect();
 const point=e=>{const r=getRect();
@@ -2361,7 +2364,7 @@ writingMode=false;
 workspace.classList.remove('expanded','show-tools','paper-maximized');expandPaper.textContent='解答欄を拡大';
 document.body.classList.remove('answer-open');
 paperInner.style.width='';paperInner.style.minWidth='';paperInner.style.maxWidth='';cv.style.width='';
-cv.style.height='';cv.style.minWidth='';
+cv.style.height='';cv.style.minWidth='';cv.style.removeProperty('width');cv.style.removeProperty('height');
 updateMode()}
 const setWritingMode=v=>{if(v){
 if(!workspace.classList.contains('expanded')){
@@ -2397,7 +2400,7 @@ cv.addEventListener('pointercancel',onCancel);
 return;
 }setWritingMode(true);
 return;
-}e.preventDefault();
+}if(workspace.classList.contains('expanded')){const r=getRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)return;}e.preventDefault();
 activePointers.add(e.pointerId);
 cv.setPointerCapture(e.pointerId);
 if(creationBlocked)return;
