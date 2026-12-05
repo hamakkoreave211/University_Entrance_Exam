@@ -414,11 +414,10 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 .answer-workspace.expanded.paper-maximized .tools,.answer-workspace.expanded.paper-maximized .answer-historybar,.answer-workspace.expanded.paper-maximized .paper-zoom-control{display:none!important}
 .answer-workspace.expanded.paper-maximized .answer-scrollbar{flex-wrap:wrap;padding:2px;gap:2px}
 .answer-workspace.expanded.paper-maximized .answer-scrollbar .btn{font-size:11px;padding:5px 6px;min-height:28px}
-.answer-workspace.expanded .sketch-shell{width:100%;box-sizing:border-box;min-width:0;touch-action:none!important;overflow:auto!important}.answer-workspace.expanded .sketch{touch-action:none!important;pointer-events:none}.answer-workspace.expanded .paper-inner{pointer-events:none;position:relative}.answer-workspace.expanded .sketch-shell{position:relative;pointer-events:auto}.answer-workspace.expanded .paper-zoom-control{display:none!important}.answer-workspace.expanded.paper-maximized .answer-scrollbar{flex-wrap:nowrap}.answer-workspace.expanded.paper-maximized .answer-scrollbar .btn{flex:1;white-space:normal}.answer-workspace.expanded.paper-maximized .answer-scrollbar .btn:nth-child(2){display:none}
-.answer-workspace.expanded .sketch{display:none!important}.answer-workspace.expanded .paper-surface{max-width:none;max-height:none;min-width:0;min-height:0}
+.answer-workspace.expanded .sketch-shell{width:100%;box-sizing:border-box;min-width:0;touch-action:none!important;overflow:auto!important}.answer-workspace.expanded .sketch{touch-action:none!important}.answer-workspace.expanded .paper-zoom-control{display:none!important}.answer-workspace.expanded.paper-maximized .answer-scrollbar{flex-wrap:nowrap}.answer-workspace.expanded.paper-maximized .answer-scrollbar .btn{flex:1;white-space:normal}.answer-workspace.expanded.paper-maximized .answer-scrollbar .btn:nth-child(2){display:none}
 </style></head
 ><body
-><main class="wrap"><header class="hero"><div class="eyebrow">NEKO ASUKA · UNIVERSITY ENTRANCE EXAM MASTER · v20261205-P5</div
+><main class="wrap"><header class="hero"><div class="eyebrow">NEKO ASUKA · UNIVERSITY ENTRANCE EXAM MASTER · v20261205-P6</div
 ><h1
 >ネコ飛鳥流大学受験マスター 🎓</h1
 ><p
@@ -826,7 +825,7 @@ if(!Array.isArray(state.books))state.books=[];
 if(!String(state.handover||'').includes('【全チャプター共通・参考書順と問題文】'))state.handover=(state.handover||'')+"\n\n"+"【全チャプター共通・参考書順と問題文】参考書掲載順を厳守し、chapterId と chapterOrder（文字列の連番）を登録する。まとめ・Quick Check・Go Ahead・問題編は番号込みの【】見出し。例題は小さい四角枠、演習は濃い灰緑色の四角塗りつぶしに白抜き小文字。例題と演習は同一項目で答案・採点は独立。問題画像のみ収録し、question と exerciseQuestion に原画像の設問・数式・条件・全小問を記録する。参照指示や創作問題で代用しない。本文のみのまとめには架空の設問を作らない。既存ID・保存キー・答案・採点履歴を維持する。";
 if(!String(state.handover||'').includes('【全問共通・回答用紙レイアウト改訂】'))state.handover=(state.handover||'')+"\n\n"+'【全問共通・回答用紙レイアウト改訂】 一点鎖線は丸括弧の小問と独立した【回答項目】に、中字・1行目の文字中央・右端まで。分類見出しと共通文は線なし。倍率変更時は問題文の折り返しを固定。問題ごとに独立した記述欄を設け、グラフ等は広くする。2%でも画面幅を下回らない。参考書原画像欄は非表示。既存答案を維持。';
 if(!String(state.handover||'').includes('【回答用紙・微調整20261205】'))state.handover=(state.handover||'')+'\n\n'+"【回答用紙・微調整20261205】 中字の一点鎖線を小問・独立回答項目の1行目中央から右端まで描く。分類見出し・共通文は線なし。数式付番は…①形式。参考書画像表示欄は撤廃し画像データは維持。倍率変更で問題文の折り返しを変えない。";
-function applyOfficialHandover(value){const block="【全科目・全参考書共通／正式仕様20261205】\n本項は過去の回答用紙・問題追加・更新運用の記述と矛盾する場合に優先する。今後追加・修正する全科目・全参考書の全問題に適用する。\n・共通問題文と分類見出しには一点鎖線を引かない。番号付き小問と独立した回答項目（【f(2)】等）には、中字の一点鎖線を問題文の1行目の文字の高さ中央から右端ギリギリまで引く。複数行でも1行目の横から引く。\n・問題ごとに独立した回答スペースを設け、想定記述量に応じ縦幅を調整する。最小2%を含む全倍率で回答用紙の全範囲を有効活用し、横幅・縦幅をバランスよく配分する。拡大縮小時は問題文の折り返しと筆記・鎖線との相対位置を維持する。問題文の欠落・重複・重なり・切れを防ぐ。\n・数式の付番がある場合は…①、…②の形式に統一。例題は四角枠、演習は塗りつぶし・白抜き文字で、対応する例題と同じ学習項目に配置し答案・採点は独立させる。動く丸印と例題ラベルの高さは学習項目タイトル1行目の中央に合わせる。学習タイトルの文言は変更しない。\n・参考書画像の表示欄は不要。既存画像データは保持し、問題文・条件・数式・全小問を正確に登録する。判読不能・未登録の問題は番号を示して再送依頼し、参照指示や創作問題で代用しない。\n・既存ID・保存キー・進捗・手書き答案・採点履歴・メモ・チャットURLを維持する。\n・内容更新ごとにライブラリ正式マスター「☆ネコ飛鳥流大学受験マスター.html」を同名上書きし、引き継ぎメッセージ欄を更新し、関連ファイルを添付する。index.html修正時は最新版HTML、必要時のJSON、GitHubアップロード先 https://github.com/hamakkoreave211/University_Entrance_Exam/upload/main と最新起動リンク https://hamakkoreave211.github.io/University_Entrance_Exam/ （更新ごとにキャッシュ回避用バージョンを付与）を提示する。ブラウザ上の実機確認はユーザーが行う。公開リポジトリには個人の学習データを含めない。\n【正式仕様20261205・終了】";const old=String(value||"");const axisNote="【座標軸描画・20261205】2D・3D座標軸は中字（答案一点鎖線と同じ基準14）、新規タップ配置は従来の2倍。正方向矢印を保持し、軸名x・y・zを先端付近に配置。図形の拡大縮小に軸線・矢印・軸名を比例連動させる。既存答案は削除しない。";const merged=old.includes(block)?old:old.trim()+"\n\n"+block;const withAxis=merged.includes(axisNote)?merged:merged+"\n\n"+axisNote;const shapeNote="【図形描画・20261205】全図形の線は座標軸と同じ中字14を基準とする。直線系・座標軸の初期サイズは維持し、塗り丸・円・四角・三角は座標軸上で自然な小型サイズにする。小型図形は中心周辺に約94 CSS px四方の非表示選択領域を確保し、移動・ピンチ拡大縮小を可能にする。既存図形の座標・答案データは保持する。index.html修正ごとに引き継ぎ欄にも反映する。";const withShapes=withAxis.includes(shapeNote)?withAxis:withAxis+"\n\n"+shapeNote;const latest="【図形微調整・20261205】旧図形仕様より優先。縦線も他の直線と同じ中字14。塗り丸と通常円は同じ初期直径。小型図形の透明選択領域は縦横5倍（470 CSS px四方相当）。選択済み図形のみ移動・拡大縮小し、別図形は図形を選択ボタンで選び直す。重複領域では実線・実図形への近さを優先する。既存答案は維持する。";const prev=withShapes.includes(latest)?withShapes:withShapes+"\n\n"+latest;const lineNote="【斜線・塗り丸改良20261205】斜線は4方向（↗↘↖↙）、線タイプ選択メニューで5度刻みの角度を指定して新規配置する。独立した直線角度スライダーは廃止。塗り丸は通常円の外径と一致するよう線幅の半分を半径に加える。既存図形は維持。";const prior=prev.includes(lineNote)?prev:prev+"\n\n"+lineNote;const rotationNote="【斜線回転・20261205】旧斜線仕様より優先。先頭の直線コマンドと5度刻み角度選択を廃止。斜線4方向は初期45度、選択後の2本指回転で各方向0〜90度の連続角度調整、ピンチ拡縮も維持。既存直線・斜線データは保持。選択メニューのイベント伝播を抑制し意図しない閉鎖を防ぐ。";const rot=prior.includes(rotationNote)?prior:prior+"\n\n"+rotationNote;const note='【回答欄操作改良20261205】移動モードは縦横スクロール、用紙倍率プルダウンを常設しピンチ拡縮対応。通常ペンはスライダー50%で中字14、100%で太字28。自由筆記線も選択・移動・拡縮可能（消しゴム跡除外）。複製は元の線幅を保持し直線は重ならない方向へずらす。基準図形ボタン再押下で解除。図形線幅スライダー撤去。既存答案を維持。';const mergedNote=rot.includes(note)?rot:rot+'\n\n'+note;const viewNote='【確定答案閲覧20261205】答案ロックは編集のみ禁止。大型答案を開くボタンまたは答案タップで閲覧し、縦横移動・用紙ピンチ拡縮・倍率プルダウン・PNG保存を許可。筆記・消去・図形編集・履歴操作は禁止。既存答案を維持。';const finalNote=mergedNote.includes(viewNote)?mergedNote:mergedNote+'\n\n'+viewNote;const progressNote='【学習構成・採点OCR改良20261205】全科目共通で①学習項目、②説明＋実戦型ミニ演習（公式・重要ポイント含む）、③理解度・メモに統一。旧ミニ問題欄は撤廃し旧データは保持。学習済みは②演習完了と③理解済みの2条件のみ。採点OCRは点の文字を含む得点表記を複数領域で確認し、正解なのに得点と満点が異なる場合や候補不一致は手入力確認とする。旧仕様より優先。';const cleaned=finalNote.replaceAll('②手書き演習・④ミニ問題・⑤理解済みの3条件達成','②手書き演習・③理解済みの2条件達成');const base=cleaned.includes(progressNote)?cleaned:cleaned+'\n\n'+progressNote;const repairNote='【回答操作・OCR再改良20261205】倍率プルダウンを閲覧時も表示し用紙幅を明示固定。通常ペン線幅を従来の3倍（新規筆記）。自由筆記線は図形・筆記線を選択ボタンから1画単位で移動・固定解除。位置合わせの操作説明を追加。採点OCRは数字とスラッシュ限定の追加認識を行い、不一致は手入力確認。';const paperPrev=base.includes(repairNote)?base:base+'\n\n'+repairNote;const paperLatest='【筆記範囲・解答欄拡大・OCR20261205】通常ペンの旧100%を新50%、旧2倍を新100%とする。用紙幅は画面幅以上とし全面を筆記対象とする。解答欄を拡大ボタンでツール・履歴・倍率欄を折りたたみ、再押下で復帰。採点画像は緑色の得点行を抽出して追加認識し、未確定値は手入力確認。既存答案・保存キー維持。';const priorPaper=paperPrev.includes(paperLatest)?paperPrev:paperPrev+'\n\n'+paperLatest;const pinchNote='【回答欄折りたたみ・ピンチ20261205】上部ボタンでツール欄を折りたたみ・復元。上部倍率プルダウンは撤去し、移動モードと折りたたみ中の2本指で用紙拡縮、折りたたみ中の筆記モードは1本指筆記と2本指拡縮を区別。画面幅未満への縮小も許可。既存答案・OCR処理は維持。';const pinchBase=priorPaper.includes(pinchNote)?priorPaper:priorPaper+'\n\n'+pinchNote;const fullNote='【全面筆記20261205】拡大後の用紙全域を筆記対象とし、スクロール位置と表示寸法から論理座標へ変換。入力は用紙表示枠で受け、既存答案・OCR・ピンチ・折りたたみ仕様を維持する。';return pinchBase.includes(fullNote)?pinchBase:pinchBase+'\n\n'+fullNote;}
+function applyOfficialHandover(value){const block="【全科目・全参考書共通／正式仕様20261205】\n本項は過去の回答用紙・問題追加・更新運用の記述と矛盾する場合に優先する。今後追加・修正する全科目・全参考書の全問題に適用する。\n・共通問題文と分類見出しには一点鎖線を引かない。番号付き小問と独立した回答項目（【f(2)】等）には、中字の一点鎖線を問題文の1行目の文字の高さ中央から右端ギリギリまで引く。複数行でも1行目の横から引く。\n・問題ごとに独立した回答スペースを設け、想定記述量に応じ縦幅を調整する。最小2%を含む全倍率で回答用紙の全範囲を有効活用し、横幅・縦幅をバランスよく配分する。拡大縮小時は問題文の折り返しと筆記・鎖線との相対位置を維持する。問題文の欠落・重複・重なり・切れを防ぐ。\n・数式の付番がある場合は…①、…②の形式に統一。例題は四角枠、演習は塗りつぶし・白抜き文字で、対応する例題と同じ学習項目に配置し答案・採点は独立させる。動く丸印と例題ラベルの高さは学習項目タイトル1行目の中央に合わせる。学習タイトルの文言は変更しない。\n・参考書画像の表示欄は不要。既存画像データは保持し、問題文・条件・数式・全小問を正確に登録する。判読不能・未登録の問題は番号を示して再送依頼し、参照指示や創作問題で代用しない。\n・既存ID・保存キー・進捗・手書き答案・採点履歴・メモ・チャットURLを維持する。\n・内容更新ごとにライブラリ正式マスター「☆ネコ飛鳥流大学受験マスター.html」を同名上書きし、引き継ぎメッセージ欄を更新し、関連ファイルを添付する。index.html修正時は最新版HTML、必要時のJSON、GitHubアップロード先 https://github.com/hamakkoreave211/University_Entrance_Exam/upload/main と最新起動リンク https://hamakkoreave211.github.io/University_Entrance_Exam/ （更新ごとにキャッシュ回避用バージョンを付与）を提示する。ブラウザ上の実機確認はユーザーが行う。公開リポジトリには個人の学習データを含めない。\n【正式仕様20261205・終了】";const old=String(value||"");const axisNote="【座標軸描画・20261205】2D・3D座標軸は中字（答案一点鎖線と同じ基準14）、新規タップ配置は従来の2倍。正方向矢印を保持し、軸名x・y・zを先端付近に配置。図形の拡大縮小に軸線・矢印・軸名を比例連動させる。既存答案は削除しない。";const merged=old.includes(block)?old:old.trim()+"\n\n"+block;const withAxis=merged.includes(axisNote)?merged:merged+"\n\n"+axisNote;const shapeNote="【図形描画・20261205】全図形の線は座標軸と同じ中字14を基準とする。直線系・座標軸の初期サイズは維持し、塗り丸・円・四角・三角は座標軸上で自然な小型サイズにする。小型図形は中心周辺に約94 CSS px四方の非表示選択領域を確保し、移動・ピンチ拡大縮小を可能にする。既存図形の座標・答案データは保持する。index.html修正ごとに引き継ぎ欄にも反映する。";const withShapes=withAxis.includes(shapeNote)?withAxis:withAxis+"\n\n"+shapeNote;const latest="【図形微調整・20261205】旧図形仕様より優先。縦線も他の直線と同じ中字14。塗り丸と通常円は同じ初期直径。小型図形の透明選択領域は縦横5倍（470 CSS px四方相当）。選択済み図形のみ移動・拡大縮小し、別図形は図形を選択ボタンで選び直す。重複領域では実線・実図形への近さを優先する。既存答案は維持する。";const prev=withShapes.includes(latest)?withShapes:withShapes+"\n\n"+latest;const lineNote="【斜線・塗り丸改良20261205】斜線は4方向（↗↘↖↙）、線タイプ選択メニューで5度刻みの角度を指定して新規配置する。独立した直線角度スライダーは廃止。塗り丸は通常円の外径と一致するよう線幅の半分を半径に加える。既存図形は維持。";const prior=prev.includes(lineNote)?prev:prev+"\n\n"+lineNote;const rotationNote="【斜線回転・20261205】旧斜線仕様より優先。先頭の直線コマンドと5度刻み角度選択を廃止。斜線4方向は初期45度、選択後の2本指回転で各方向0〜90度の連続角度調整、ピンチ拡縮も維持。既存直線・斜線データは保持。選択メニューのイベント伝播を抑制し意図しない閉鎖を防ぐ。";const rot=prior.includes(rotationNote)?prior:prior+"\n\n"+rotationNote;const note='【回答欄操作改良20261205】移動モードは縦横スクロール、用紙倍率プルダウンを常設しピンチ拡縮対応。通常ペンはスライダー50%で中字14、100%で太字28。自由筆記線も選択・移動・拡縮可能（消しゴム跡除外）。複製は元の線幅を保持し直線は重ならない方向へずらす。基準図形ボタン再押下で解除。図形線幅スライダー撤去。既存答案を維持。';const mergedNote=rot.includes(note)?rot:rot+'\n\n'+note;const viewNote='【確定答案閲覧20261205】答案ロックは編集のみ禁止。大型答案を開くボタンまたは答案タップで閲覧し、縦横移動・用紙ピンチ拡縮・倍率プルダウン・PNG保存を許可。筆記・消去・図形編集・履歴操作は禁止。既存答案を維持。';const finalNote=mergedNote.includes(viewNote)?mergedNote:mergedNote+'\n\n'+viewNote;const progressNote='【学習構成・採点OCR改良20261205】全科目共通で①学習項目、②説明＋実戦型ミニ演習（公式・重要ポイント含む）、③理解度・メモに統一。旧ミニ問題欄は撤廃し旧データは保持。学習済みは②演習完了と③理解済みの2条件のみ。採点OCRは点の文字を含む得点表記を複数領域で確認し、正解なのに得点と満点が異なる場合や候補不一致は手入力確認とする。旧仕様より優先。';const cleaned=finalNote.replaceAll('②手書き演習・④ミニ問題・⑤理解済みの3条件達成','②手書き演習・③理解済みの2条件達成');const base=cleaned.includes(progressNote)?cleaned:cleaned+'\n\n'+progressNote;const repairNote='【回答操作・OCR再改良20261205】倍率プルダウンを閲覧時も表示し用紙幅を明示固定。通常ペン線幅を従来の3倍（新規筆記）。自由筆記線は図形・筆記線を選択ボタンから1画単位で移動・固定解除。位置合わせの操作説明を追加。採点OCRは数字とスラッシュ限定の追加認識を行い、不一致は手入力確認。';const paperPrev=base.includes(repairNote)?base:base+'\n\n'+repairNote;const paperLatest='【筆記範囲・解答欄拡大・OCR20261205】通常ペンの旧100%を新50%、旧2倍を新100%とする。用紙幅は画面幅以上とし全面を筆記対象とする。解答欄を拡大ボタンでツール・履歴・倍率欄を折りたたみ、再押下で復帰。採点画像は緑色の得点行を抽出して追加認識し、未確定値は手入力確認。既存答案・保存キー維持。';const priorPaper=paperPrev.includes(paperLatest)?paperPrev:paperPrev+'\n\n'+paperLatest;const pinchNote='【回答欄折りたたみ・ピンチ20261205】上部ボタンでツール欄を折りたたみ・復元。上部倍率プルダウンは撤去し、移動モードと折りたたみ中の2本指で用紙拡縮、折りたたみ中の筆記モードは1本指筆記と2本指拡縮を区別。画面幅未満への縮小も許可。既存答案・OCR処理は維持。';return priorPaper.includes(pinchNote)?priorPaper:priorPaper+'\n\n'+pinchNote;}
 state.handover=applyOfficialHandover(state.handover);
 const order=Object.keys(SEED.subjects),handover='引き継ぎメッセージ';
 let active=order[0],opened=null,selected=null,editingId=null;
@@ -1476,7 +1475,7 @@ const prompts=multi?lines:[];
 const rows=prompts.map((t,i)=>{const heading=headingRE.test(t),next=prompts[i+1]||'';const group=heading&&(subRE.test(next)||/^【[①②③④⑤⑥⑦⑧⑨⑩]/.test(t)||/^\[[0-9]+\]/.test(t)||(/^【/.test(t)&&!!next&&!headingRE.test(next)));const sub=subRE.test(t)||(/^【.*】$/.test(t)&&!group);return {t,sub,group,weight:group?0.22:/グラフ|証明|確かめ/.test(t)?1.65:1};});
 const oldPaper=!!(item.editableStrokes?.length||item.editableBase||item.image&&!Array.isArray(item.editableStrokes));
 const paperH=oldPaper?(item.paperHeight||5546):Math.min(24000,Math.max(5546,Math.ceil(rows.reduce((n,r)=>n+r.weight,0)*1450)));
-function drawPrintedQuestions(c){if(!rows.length)return;c.save();c.fillStyle='#202020';c.font='100px sans-serif';c.textBaseline='top';const left=100,right=3920-45,lh=132;const layouts=rows.map(r=>{let lines=[],line='';for(const ch of r.t){if(c.measureText(line+ch).width>right-left-(r.sub?420:0)&&line){lines.push(line);line='';}line+=ch;}if(line)lines.push(line);return {...r,lines,h:lines.length*lh+65};});const used=layouts.reduce((n,r)=>n+r.h,0);const total=layouts.reduce((n,r)=>n+(r.group?0:r.weight),0)||1;const spare=Math.max(0,paperH-180-used);let y=90;for(const r of layouts){for(let i=0;i<r.lines.length;i++)c.fillText(r.lines[i],left,y+i*lh);if(r.sub){const first=r.lines[0];const end=left+c.measureText(first).width+35;const mid=y+50;c.beginPath();c.setLineDash([75,24,12,24]);c.strokeStyle='#303030';c.lineWidth=14;c.moveTo(end,mid);c.lineTo(right,mid);c.stroke();c.setLineDash([]);}y+=r.h+(r.group?0:spare*r.weight/total);}c.restore();}
+function drawPrintedQuestions(c){if(!rows.length)return;c.save();c.fillStyle='#202020';c.font='100px sans-serif';c.textBaseline='top';const left=100,right=cv.width-45,lh=132;const layouts=rows.map(r=>{let lines=[],line='';for(const ch of r.t){if(c.measureText(line+ch).width>right-left-(r.sub?420:0)&&line){lines.push(line);line='';}line+=ch;}if(line)lines.push(line);return {...r,lines,h:lines.length*lh+65};});const used=layouts.reduce((n,r)=>n+r.h,0);const total=layouts.reduce((n,r)=>n+(r.group?0:r.weight),0)||1;const spare=Math.max(0,paperH-180-used);let y=90;for(const r of layouts){for(let i=0;i<r.lines.length;i++)c.fillText(r.lines[i],left,y+i*lh);if(r.sub){const first=r.lines[0];const end=left+c.measureText(first).width+35;const mid=y+50;c.beginPath();c.setLineDash([75,24,12,24]);c.strokeStyle='#303030';c.lineWidth=14;c.moveTo(end,mid);c.lineTo(right,mid);c.stroke();c.setLineDash([]);}y+=r.h+(r.group?0:spare*r.weight/total);}c.restore();}
 strokes=[];
 drawing=false;
 locked=false;
@@ -1512,7 +1511,7 @@ const shell=el('div','sketch-shell'),cv=el('canvas','sketch');
 cv.id='activeCanvas';
 const paperQuestion=el('div','paper-question editor-only');
 paperQuestion.append(el('strong','','問題'),el('p','',common));
-const paperInner=el('div','paper-inner');paperInner.append(paperQuestion,cv);shell.append(paperInner);const paperSurface=el('div','paper-surface');const viewTile=document.createElement('canvas');paperSurface.append(viewTile);paperInner.append(paperSurface);paperSurface.style.display='none';viewTile.style.cssText='position:absolute;pointer-events:none;max-width:none;max-height:none';
+const paperInner=el('div','paper-inner');paperInner.append(paperQuestion,cv);shell.append(paperInner);
 const workspace=el('div','answer-workspace');
 workspace.append(shell);
 a.append(workspace);
@@ -1602,7 +1601,7 @@ paperQuestion.style.marginBottom='0';
 paperQuestion.style.marginRight='0';
 if(paperQuestion.offsetHeight){paperQuestion.style.marginBottom=(paperQuestion.offsetHeight*(qScale-1))+'px';paperQuestion.style.marginRight=(w-794)+'px';}
 cv.style.display='block';cv.style.minWidth=w+'px';cv.style.maxWidth='none';cv.style.width=w+'px';
-cv.style.height=Math.round(w*paperH/3920)+'px';paperSurface.style.cssText='display:block;position:relative;flex:none;width:'+w+'px;height:'+Math.round(w*paperH/3920)+'px;pointer-events:none;background:white';cv.style.display='none';renderViewTile()}zoom.onchange=applyZoom;
+cv.style.height=Math.round(w*paperH/3920)+'px'}zoom.onchange=applyZoom;
 
 const paperTouches=new Map();
 let paperGesture=null;
@@ -2184,7 +2183,7 @@ saveDrawing()};
 shape.onchange=()=>{if(locked)return;selectShape(null);
 if(shape.value!=='free'&&!writingMode){writingMode=true;
 updateMode()}};
-function hitShape(p){const W=3920,H=paperH,r=cv.getBoundingClientRect(),px=p.x*W,py=p.y*H,tol=14*W/r.width;
+function hitShape(p){const W=cv.width,H=cv.height,r=cv.getBoundingClientRect(),px=p.x*W,py=p.y*H,tol=14*W/r.width;
 let best=null,score=Infinity;
 function seg(x,y,X,Y){const dx=X-x,dy=Y-y,k=Math.max(0,Math.min(1,((px-x)*dx+(py-y)*dy)/(dx*dx+dy*dy||1)));
 return Math.hypot(px-x-k*dx,py-y-k*dy)}for(const st of [...strokes].reverse()){if(st.eraser||!st.points.length)continue;
@@ -2199,7 +2198,7 @@ dist=st.shape==='dot'?Math.max(0,q-rad):Math.abs(q-rad)}const small=['dot','circ
 best=st}}return best}function startGesture(){const ps=[...fingers.values()];
 if(!selectedShape||selectedShape.fixed||!ps.length){gesture=null;
 return}const a=ps[0],b=ps[1]||a;
-if(isAxis(selectedShape)&&!selectedShape.axisBaseSpan){const a=selectedShape.points[0],b=selectedShape.points.at(-1);selectedShape.axisBaseSpan=Math.hypot((b.x-a.x)*3920,(b.y-a.y)*paperH)||1;}
+if(isAxis(selectedShape)&&!selectedShape.axisBaseSpan){const a=selectedShape.points[0],b=selectedShape.points.at(-1);selectedShape.axisBaseSpan=Math.hypot((b.x-a.x)*cv.width,(b.y-a.y)*cv.height)||1;}
 gesture={points:selectedShape.points.map(p=>({...p})),center:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},dist:Math.hypot((a.x-b.x)*3920,(a.y-b.y)*paperH),count:ps.length,angle:Math.atan2((b.y-a.y)*paperH,(b.x-a.x)*3920)}}function moveGesture(){if(!gesture||!selectedShape||selectedShape.fixed)return;
 const ps=[...fingers.values()],a=ps[0],b=ps[1]||a;
 if(!a)return;
@@ -2267,28 +2266,32 @@ r.item.canvasFormat='large-a4-v3';r.item.paperHeight=paperH;
 r.item.editableStrokes=JSON.parse(JSON.stringify(strokes));
 r.item.editableBase=baseImage?.src||'';
 save()}};
-const getRect=()=>workspace.classList.contains('expanded')?paperSurface.getBoundingClientRect():cv.getBoundingClientRect();
-function renderViewTile(){if(!workspace.classList.contains('expanded')||paperSurface.style.display==='none')return;const r=paperSurface.getBoundingClientRect(),v=shell.getBoundingClientRect();const x=Math.max(0,Math.floor(v.left-r.left)),y=Math.max(0,Math.floor(v.top-r.top));const w=Math.min(Math.ceil(r.width-x),Math.ceil(v.right-r.left-x)),h=Math.min(Math.ceil(r.height-y),Math.ceil(v.bottom-r.top-y));if(w<=0||h<=0||!r.width||!r.height){viewTile.style.display='none';return;}viewTile.style.display='block';viewTile.style.left=x+'px';viewTile.style.top=y+'px';viewTile.style.width=w+'px';viewTile.style.height=h+'px';const d=Math.min(2,window.devicePixelRatio||1,2048/Math.max(w,h));viewTile.width=Math.max(1,Math.ceil(w*d));viewTile.height=Math.max(1,Math.ceil(h*d));const c=viewTile.getContext('2d');c.fillStyle='white';c.fillRect(0,0,viewTile.width,viewTile.height);c.drawImage(cv,x/r.width*cv.width,y/r.height*cv.height,w/r.width*cv.width,h/r.height*cv.height,0,0,viewTile.width,viewTile.height);}
-shell.addEventListener('scroll',renderViewTile,{passive:true});
+const diag=el('div','','筆記診断：用紙をタッチしてください');
+diag.style.cssText='position:fixed;bottom:8px;left:8px;right:8px;z-index:2147483647;background:#17212e;color:white;font:11px monospace;padding:5px;white-space:pre-wrap;pointer-events:none;display:none';
+workspace.append(diag);
+let diagPoint='未取得';
+function showDiag(e){if(!workspace.classList.contains('expanded')){diag.style.display='none';return;}const r=cv.getBoundingClientRect(),sr=shell.getBoundingClientRect();const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;diag.style.display='block';diag.textContent=`P6 ${e.type} ${e.target===cv?'canvas':e.target===shell?'shell':e.target.tagName} ${writingMode?'筆記':'移動'} ${locked?'LOCK':''}\n指 ${Math.round(e.clientX)},${Math.round(e.clientY)} 比率 ${x.toFixed(3)},${y.toFixed(3)}\ncanvas ${Math.round(r.width)}×${Math.round(r.height)} 左上 ${Math.round(r.left)},${Math.round(r.top)}\nscroll ${shell.scrollLeft},${shell.scrollTop} / ${shell.scrollWidth},${shell.scrollHeight}\n内部 ${cv.width}×${cv.height} 筆記座標 ${diagPoint} strokes ${strokes.length}`;}
+for(const ev of ['pointerdown','pointermove','pointerup','pointercancel'])workspace.addEventListener(ev,showDiag,true);
+const getRect=()=>cv.getBoundingClientRect();
 const point=e=>{const r=getRect();
-return {x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height}};
-const resize=()=>{const k=Math.min(1,4096/paperH,Math.sqrt(8000000/(3920*paperH)));cv.width=Math.max(1,Math.floor(3920*k));
-cv.height=Math.max(1,Math.floor(paperH*k));
+const p={x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height};diagPoint=p.x.toFixed(3)+","+p.y.toFixed(3);return p};
+const resize=()=>{cv.width=3920;
+cv.height=paperH;
 paint()};
 const inkLayer=document.createElement('canvas');
 const paint=()=>{if(inkLayer.width!==cv.width||inkLayer.height!==cv.height){inkLayer.width=cv.width;
 inkLayer.height=cv.height;
-}else {const c=inkLayer.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,inkLayer.width,inkLayer.height);}
-ctx=inkLayer.getContext('2d');ctx.setTransform(cv.width/3920,0,0,cv.height/paperH,0,0);
+}else inkLayer.getContext('2d').clearRect(0,0,inkLayer.width,inkLayer.height);
+ctx=inkLayer.getContext('2d');
 ctx.globalAlpha=1;
-if(baseImage){const scale=Math.min(3920/baseImage.width,paperH/baseImage.height);
+if(baseImage){const scale=Math.min(1,cv.width/baseImage.width,cv.height/baseImage.height);
 ctx.drawImage(baseImage,0,0,baseImage.width*scale,baseImage.height*scale)}for(const st of [...strokes.filter(st=>!isShape(st)),...strokes.filter(isShape)]){if(!st.points.length)continue;
-if(isShape(st)&&ctx.canvas===inkLayer){ctx=cv.getContext('2d');ctx.setTransform(cv.width/3920,0,0,cv.height/paperH,0,0);
+if(isShape(st)&&ctx.canvas===inkLayer){ctx=cv.getContext('2d');
 ctx.globalCompositeOperation='source-over';
 ctx.globalAlpha=1;
 ctx.fillStyle='#fff';
-ctx.fillRect(0,0,3920,paperH);
-if(!baseImage)drawPrintedQuestions(ctx);ctx.drawImage(inkLayer,0,0,3920,paperH)}ctx.globalCompositeOperation=st.eraser?'destination-out':'source-over';
+ctx.fillRect(0,0,cv.width,cv.height);
+if(!baseImage)drawPrintedQuestions(ctx);ctx.drawImage(inkLayer,0,0)}ctx.globalCompositeOperation=st.eraser?'destination-out':'source-over';
 ctx.globalAlpha=st.alpha||1;
 ctx.strokeStyle=isAxis(st)?'#000000':st.color;
 ctx.fillStyle=isAxis(st)?'#000000':st.color;
@@ -2298,9 +2301,9 @@ ctx.fillStyle='#fff'}ctx.lineCap='round';
 ctx.lineJoin='round';
 ctx.lineWidth=isShape(st)?14:st.width;
 ctx.beginPath();
-st.points.forEach((p,i)=>{let x=p.x*3920,y=p.y*paperH;
+st.points.forEach((p,i)=>{let x=p.x*cv.width,y=p.y*cv.height;
 i?ctx.lineTo(x,y):ctx.moveTo(x,y)});
-if(st.shape&&st.shape!=='free'){const a=st.points[0],b=st.points[st.points.length-1],x=a.x*3920,y=a.y*paperH,X=b.x*3920,Y=b.y*paperH,w=X-x,h=Y-y;
+if(st.shape&&st.shape!=='free'){const a=st.points[0],b=st.points[st.points.length-1],x=a.x*cv.width,y=a.y*cv.height,X=b.x*cv.width,Y=b.y*cv.height,w=X-x,h=Y-y;
 ctx.beginPath();
 const line=(a,b,c,d)=>{ctx.moveTo(a,b);
 ctx.lineTo(c,d)};
@@ -2325,14 +2328,14 @@ const f=(st.axisFont||100)*axisScale;ctx.font=`italic ${f}px sans-serif`;ctx.tex
 ctx.fillText('x',r+f*.16,cy+f*.85);
 ctx.fillText(st.shape==='axes3'?'z':'y',cx-f*.8,t-f*.18);
 if(st.shape==='axes3')ctx.fillText('y',cx-(r-l)*.4-f*.85,cy+(d-t)*.4+f*.8);
-ctx.fillText('O',cx+f*.18,cy+f*.9)}if(st.shape!=='dot')ctx.stroke()}else if(st.points.length===1){ctx.arc(st.points[0].x*3920,st.points[0].y*paperH,ctx.lineWidth/2,0,Math.PI*2);
-ctx.fill()}else ctx.stroke()}if(ctx.canvas===inkLayer){ctx=cv.getContext('2d');ctx.setTransform(cv.width/3920,0,0,cv.height/paperH,0,0);
+ctx.fillText('O',cx+f*.18,cy+f*.9)}if(st.shape!=='dot')ctx.stroke()}else if(st.points.length===1){ctx.arc(st.points[0].x*cv.width,st.points[0].y*cv.height,ctx.lineWidth/2,0,Math.PI*2);
+ctx.fill()}else ctx.stroke()}if(ctx.canvas===inkLayer){ctx=cv.getContext('2d');
 ctx.globalCompositeOperation='source-over';
 ctx.globalAlpha=1;
 ctx.fillStyle='#fff';
-ctx.fillRect(0,0,3920,paperH);
-if(!baseImage)drawPrintedQuestions(ctx);ctx.drawImage(inkLayer,0,0,3920,paperH)}ctx.globalAlpha=1;
-ctx.globalCompositeOperation='source-over';renderViewTile()};
+ctx.fillRect(0,0,cv.width,cv.height);
+if(!baseImage)drawPrintedQuestions(ctx);ctx.drawImage(inkLayer,0,0)}ctx.globalAlpha=1;
+ctx.globalCompositeOperation='source-over'};
 
 function updateMode(){cv.classList.toggle('writing',writingMode);
 shell.classList.toggle('writing',writingMode);
@@ -2343,6 +2346,7 @@ compactMode.disabled=locked;
 sketchHint.textContent=locked?'🔒 確定済み答案：閲覧・ピンチ拡縮・縦横移動・PNG保存可':workspace.classList.contains('expanded')?(writingMode?'筆記モード：書き込み可能。移動モードで用紙をスクロール。':'移動モード：1本指でスクロール、2本指で用紙を拡大・縮小。'):'答案欄をタップしてA4編集画面を開くにゃ。'}
 let answerBackHandler=null;
 function closeWorkspace(fromBack=false){
+diag.style.display="none";
 const wasExpanded=workspace.classList.contains('expanded');
 if(answerBackHandler){window.removeEventListener('popstate',answerBackHandler);answerBackHandler=null;}
 if(wasExpanded&&!fromBack&&window.history.state?.nekoAnswer===item.id)window.history.back();
@@ -2357,7 +2361,7 @@ writingMode=false;
 workspace.classList.remove('expanded','show-tools','paper-maximized');expandPaper.textContent='解答欄を拡大';
 document.body.classList.remove('answer-open');
 paperInner.style.width='';paperInner.style.minWidth='';paperInner.style.maxWidth='';cv.style.width='';
-cv.style.height='';cv.style.minWidth='';cv.style.display='';paperSurface.style.display='none';
+cv.style.height='';cv.style.minWidth='';
 updateMode()}
 const setWritingMode=v=>{if(v){
 if(!workspace.classList.contains('expanded')){
@@ -2395,7 +2399,7 @@ return;
 return;
 }e.preventDefault();
 activePointers.add(e.pointerId);
-(workspace.classList.contains('expanded')?shell:cv).setPointerCapture(e.pointerId);
+cv.setPointerCapture(e.pointerId);
 if(creationBlocked)return;
 if(drawing&&drawPointer!==e.pointerId&&strokecurrent?.shape!=='free'){creationBlocked=true;
 const i=strokes.indexOf(strokecurrent);
@@ -2451,14 +2455,6 @@ saveDrawing()};
 cv.onpointerup=finish;
 cv.onpointercancel=finish;
 cv.onlostpointercapture=finish;
-// Route expanded-paper input through the viewport, independent of canvas hit-test limits.
-for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture'])shell.addEventListener(type,e=>{
- if(!workspace.classList.contains('expanded')||locked||!writingMode||paperTouches.has(e.pointerId)||paperPinching)return;
- if(type==='pointerdown'){const r=getRect();if(e.clientX<r.left||e.clientX>=r.left+r.width||e.clientY<r.top||e.clientY>=r.top+r.height)return;}
- else if(!activePointers.has(e.pointerId)&&drawPointer!==e.pointerId&&!fingers.has(e.pointerId))return;
- e.stopPropagation();if(type==='pointerdown')cv.onpointerdown(e);else if(type==='pointermove')cv.onpointermove(e);else finish(e);
-},true);
-
 
 function setLock(v){locked=v;
 setWritingMode(false);
