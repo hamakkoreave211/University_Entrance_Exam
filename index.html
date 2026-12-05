@@ -418,7 +418,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 .answer-workspace.expanded .sketch-shell{background:#aab4bf!important}.answer-workspace.expanded .paper-inner{background:white;overflow:hidden}.answer-workspace.expanded .sketch{flex:none!important;transform:none!important;position:relative!important}
 </style></head
 ><body
-><main class="wrap"><header class="hero"><div class="eyebrow">NEKO ASUKA · UNIVERSITY ENTRANCE EXAM MASTER · v20261205-P8</div
+><main class="wrap"><header class="hero"><div class="eyebrow">NEKO ASUKA · UNIVERSITY ENTRANCE EXAM MASTER · v20261205-P9</div
 ><h1
 >ネコ飛鳥流大学受験マスター 🎓</h1
 ><p
@@ -2274,7 +2274,7 @@ const diag=el('div','','筆記診断：用紙をタッチしてください');
 diag.style.cssText='position:fixed;bottom:8px;left:8px;right:8px;z-index:2147483647;background:#17212e;color:white;font:11px monospace;padding:5px;white-space:pre-wrap;pointer-events:none;display:none';
 workspace.append(diag);
 let diagPoint='未取得';
-function showDiag(e){if(!workspace.classList.contains('expanded')){diag.style.display='none';return;}const r=cv.getBoundingClientRect(),sr=shell.getBoundingClientRect();const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;diag.style.display='block';diag.textContent=`P7 ${e.type} ${e.target===cv?'canvas':e.target===shell?'shell':e.target.tagName} ${writingMode?'筆記':'移動'} ${locked?'LOCK':''}\n指 ${Math.round(e.clientX)},${Math.round(e.clientY)} 比率 ${x.toFixed(3)},${y.toFixed(3)}\ncanvas ${Math.round(r.width)}×${Math.round(r.height)} 左上 ${Math.round(r.left)},${Math.round(r.top)}\nscroll ${shell.scrollLeft},${shell.scrollTop} / ${shell.scrollWidth},${shell.scrollHeight}\n内部 ${cv.width}×${cv.height} 筆記座標 ${diagPoint} strokes ${strokes.length}`;}
+function showDiag(e){if(!workspace.classList.contains('expanded')){diag.style.display='none';return;}const r=cv.getBoundingClientRect(),sr=shell.getBoundingClientRect();const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;diag.style.display='block';diag.textContent=`P9 ${e.type} ${e.target===cv?'canvas':e.target===shell?'shell':e.target.tagName} ${writingMode?'筆記':'移動'} ${locked?'LOCK':''}\n指 ${Math.round(e.clientX)},${Math.round(e.clientY)} 比率 ${x.toFixed(3)},${y.toFixed(3)}\ncanvas ${Math.round(r.width)}×${Math.round(r.height)} 左上 ${Math.round(r.left)},${Math.round(r.top)}\nscroll ${shell.scrollLeft},${shell.scrollTop} / ${shell.scrollWidth},${shell.scrollHeight}\n内部 ${cv.width}×${cv.height} 筆記座標 ${diagPoint} strokes ${strokes.length}`;}
 for(const ev of ['pointerdown','pointermove','pointerup','pointercancel'])workspace.addEventListener(ev,showDiag,true);
 const getRect=()=>cv.getBoundingClientRect();
 const point=e=>{const r=getRect();
@@ -2403,7 +2403,7 @@ return;
 return;
 }if(workspace.classList.contains('expanded')){const r=getRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)return;}e.preventDefault();
 activePointers.add(e.pointerId);
-cv.setPointerCapture(e.pointerId);
+try{(workspace.classList.contains('expanded')?shell:cv).setPointerCapture(e.pointerId)}catch{}
 if(creationBlocked)return;
 if(drawing&&drawPointer!==e.pointerId&&strokecurrent?.shape!=='free'){creationBlocked=true;
 const i=strokes.indexOf(strokecurrent);
@@ -2459,6 +2459,24 @@ saveDrawing()};
 cv.onpointerup=finish;
 cv.onpointercancel=finish;
 cv.onlostpointercapture=finish;
+// Expanded paper: route single-pointer ink through the stable shell, not canvas hit testing.
+for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture']){
+ shell.addEventListener(type,e=>{
+  if(!workspace.classList.contains('expanded')||locked||!writingMode||paperPinching||paperTouches.size)return;
+  if(type==='pointerdown'){
+   const r=getRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)return;
+   e.stopPropagation();cv.onpointerdown(e);
+  }else{
+   if(!activePointers.has(e.pointerId)&&drawPointer!==e.pointerId&&!fingers.has(e.pointerId))return;
+   if(type==='lostpointercapture'&&e.target!==shell)return;
+   e.stopPropagation();
+   if(type==='pointermove')cv.onpointermove(e);
+   else {if(type==='pointerup'&&drawing&&drawPointer===e.pointerId&&strokecurrent?.shape==='free')strokecurrent.points.push(point(e));finish(e);}
+  }
+  showDiag(e);
+ },true);
+}
+
 
 function setLock(v){locked=v;
 setWritingMode(false);
