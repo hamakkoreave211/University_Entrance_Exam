@@ -419,14 +419,16 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 
 .answer-workspace.expanded .paper-inner{display:block!important;box-sizing:border-box;align-self:flex-start;min-height:0!important;margin:0!important;padding:0!important;border:0!important}.answer-workspace.expanded .sketch-shell.position-fixed{overflow:hidden!important}
 
-/* P11: fixed viewing window; only the document inside it changes scale. */
+/* P12: fixed viewing window; only the document inside it changes scale. */
 .answer-workspace.expanded .sketch-shell{flex:1 1 0!important;width:100%!important;min-height:0!important;min-width:0!important;box-sizing:border-box!important;background:#fff!important;border:4px solid #a7b0ba!important;overflow:auto!important;overscroll-behavior:contain;touch-action:none!important;scrollbar-width:none;overflow-anchor:none}
 .answer-workspace.expanded .sketch-shell::-webkit-scrollbar{display:none}
 .answer-workspace.expanded .sketch-shell.position-fixed{overflow:hidden!important;border-color:#a7b0ba!important;box-shadow:none!important}
 .answer-workspace.expanded .paper-inner{outline:1px solid #d5dbe1;outline-offset:-1px;background:#fff!important}
+
+.answer-workspace.expanded.show-tools:not(.paper-maximized) .answer-scrollbar .btn:first-child{display:none!important}
 </style></head
 ><body
-><main class="wrap"><header class="hero"><div class="eyebrow">NEKO ASUKA · UNIVERSITY ENTRANCE EXAM MASTER · v20261205-P11</div
+><main class="wrap"><header class="hero"><div class="eyebrow">NEKO ASUKA · UNIVERSITY ENTRANCE EXAM MASTER · v20261205-P12</div
 ><h1
 >ネコ飛鳥流大学受験マスター 🎓</h1
 ><p
@@ -838,6 +840,7 @@ function applyOfficialHandover(value){const block="【全科目・全参考書�
 state.handover=applyOfficialHandover(state.handover);
 {const note='【P8】筆記・移動モードを維持し、両モードで2本指ピンチを許可。筆記中は1本指で用紙を移動しない。実機確認待ち。';if(!state.handover.includes(note))state.handover+='\n\n'+note;}
 {const note='【P10】用紙と筆記領域の寸法を統一し、外側は非筆記余白。現在のモードを表示、診断撤去、2〜3000％拡縮。P9の筆記イベントを維持。実機確認待ち。';if(!state.handover.includes(note))state.handover+='\n\n'+note;}
+{const note='【P12】表示窓を覆う最小倍率を適用。画面幅ボタンは横移動余裕25%を確保。ツール表示中は重複モードボタン非表示。実機未確認。';if(!state.handover.includes(note))state.handover+='\n\n'+note;}
 {const note='【P11】固定白色ビューポートと灰色外枠。内部用紙のみ拡縮・縦横移動、2指の中心を基準に拡縮移動。筆記座標・保存方式維持。用紙外は非筆記。実機確認待ち。';if(!state.handover.includes(note))state.handover+='\n\n'+note;}
 const order=Object.keys(SEED.subjects),handover='引き継ぎメッセージ';
 let active=order[0],opened=null,selected=null,editingId=null;
@@ -1594,7 +1597,7 @@ const zoom=el('select','editor-only');zoom.setAttribute('aria-label','解答欄�
 for(const [v,t] of [['fit','画面幅に合わせる'],['16','2%'],['24','3%'],['40','5%'],['79','10%'],['159','20%'],['238','30%'],['397','50%'],['596','75%'],['794','A4相当 100%'],['993','125%'],['1191','150%'],['1588','200%'],['1985','250%'],['2382','300%'],['3176','400%'],['4764','600%'],['6352','800%'],['9528','1200%'],['12704','1600%'],['23820','3000%']]){const o=el('option','',t);
 o.value=v;
 zoom.append(o)}zoom.value='fit';
-function applyZoom(){const w=zoom.value==='fit'?Math.max(16,shell.clientWidth):Math.max(16,Math.min(23820,Number(zoom.value)||shell.clientWidth));paperInner.style.flex='0 0 auto';paperInner.style.width=w+'px';paperInner.style.minWidth=w+'px';paperInner.style.maxWidth='none';paperInner.style.height='auto';paperInner.style.minHeight='0';
+function applyZoom(){const minW=Math.max(16,shell.clientWidth,Math.ceil(shell.clientHeight*3920/paperH));const w=zoom.value==='fit'?Math.max(minW,Math.ceil(shell.clientWidth*1.25)):Math.max(minW,Math.min(23820,Number(zoom.value)||shell.clientWidth));paperInner.style.flex='0 0 auto';paperInner.style.width=w+'px';paperInner.style.minWidth=w+'px';paperInner.style.maxWidth='none';paperInner.style.height='auto';paperInner.style.minHeight='0';
 const qScale=w/794;paperInner.style.position='relative';cv.style.boxSizing='border-box';cv.style.objectFit='fill';
 // Fixed logical text width; scale the whole header without reflow.
 paperQuestion.style.width='794px';
@@ -1617,7 +1620,7 @@ cv.style.height=Math.round(w*paperH/3920)+'px';cv.style.setProperty('width',w+'p
 const fitPaper=el('button','btn editor-only','画面幅に合わせる');fitPaper.type='button';fitPaper.onclick=()=>{zoom.value='fit';applyZoom();shell.scrollLeft=0;shell.scrollTop=0;updateMode();};
 
 queueMicrotask(()=>{if(zoom.parentNode)zoom.after(fitPaper);});
-if(typeof ResizeObserver!=='undefined'){const viewObserver=new ResizeObserver(()=>{if(workspace.classList.contains('expanded')&&zoom.value==='fit'&&shell.clientWidth>0&&Math.abs(cv.getBoundingClientRect().width-shell.clientWidth)>1)applyZoom();});viewObserver.observe(shell);}
+if(typeof ResizeObserver!=='undefined'){const viewObserver=new ResizeObserver(()=>{if(workspace.classList.contains('expanded')&&zoom.value==='fit'&&shell.clientWidth>0&&Math.abs(cv.getBoundingClientRect().width-Math.max(shell.clientWidth*1.25,Math.ceil(shell.clientHeight*3920/paperH)))>2)applyZoom();});viewObserver.observe(shell);}
 
 const paperTouches=new Map();
 let paperGesture=null;
@@ -1655,7 +1658,7 @@ if(!b){if(paperPinching||writingMode&&!locked)return;shell.scrollLeft=g.left+g.x
 shell.scrollTop=g.top+g.y-a.y;
 return}if(!g.dist){resetPaperGesture();
 return}const x=(a.x+b.x)/2,y=(a.y+b.y)/2;
-const w=Math.round(Math.max(16,Math.min(23820,g.w*Math.hypot(a.x-b.x,a.y-b.y)/g.dist)));
+const w=Math.round(Math.max(shell.clientWidth,Math.ceil(shell.clientHeight*3920/paperH),Math.min(23820,g.w*Math.hypot(a.x-b.x,a.y-b.y)/g.dist)));
 customZoom.value=String(w);
 customZoom.textContent='ピンチ倍率 '+Math.round(w/794*100)+'%';
 customZoom.selected=true;
@@ -2350,7 +2353,7 @@ ctx.globalCompositeOperation='source-over'};
 function updateMode(){cv.classList.toggle('writing',writingMode);
 shell.classList.toggle('writing',writingMode);
 modeBtn.textContent=writingMode?'筆記中':'移動中';
-compactMode.textContent=writingMode?"位置固定・筆記中":"固定解除・移動中";
+compactMode.textContent=writingMode?"筆記中":"移動中";
 shell.classList.toggle("position-fixed",writingMode);
 compactMode.disabled=locked;for(const b of [compactMode,modeBtn]){b.style.background=writingMode?'#1755cc':'';b.style.color=writingMode?'#fff':'';b.setAttribute('aria-pressed',String(writingMode));}
 sketchHint.textContent=locked?'🔒 確定済み答案：閲覧・ピンチ拡縮・縦横移動・PNG保存可':workspace.classList.contains('expanded')?(writingMode?'筆記モード：書き込み可能。移動モードで用紙をスクロール。':'移動モード：1本指でスクロール、2本指で用紙を拡大・縮小。'):'答案欄をタップしてA4編集画面を開くにゃ。'}
