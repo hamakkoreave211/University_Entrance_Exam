@@ -415,9 +415,10 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 .answer-workspace.expanded.paper-maximized .answer-scrollbar{flex-wrap:wrap;padding:2px;gap:2px}
 .answer-workspace.expanded.paper-maximized .answer-scrollbar .btn{font-size:11px;padding:5px 6px;min-height:28px}
 .answer-workspace.expanded .sketch-shell{width:100%;box-sizing:border-box;min-width:0;touch-action:none!important;overflow:auto!important}.answer-workspace.expanded .sketch{touch-action:none!important;pointer-events:none}.answer-workspace.expanded .paper-inner{pointer-events:none;position:relative}.answer-workspace.expanded .sketch-shell{position:relative;pointer-events:auto}.answer-workspace.expanded .paper-zoom-control{display:none!important}.answer-workspace.expanded.paper-maximized .answer-scrollbar{flex-wrap:nowrap}.answer-workspace.expanded.paper-maximized .answer-scrollbar .btn{flex:1;white-space:normal}.answer-workspace.expanded.paper-maximized .answer-scrollbar .btn:nth-child(2){display:none}
+.answer-workspace.expanded .sketch{display:none!important}.answer-workspace.expanded .paper-surface{max-width:none;max-height:none;min-width:0;min-height:0}
 </style></head
 ><body
-><main class="wrap"><header class="hero"><div class="eyebrow">NEKO ASUKA · UNIVERSITY ENTRANCE EXAM MASTER · v20261205-P4</div
+><main class="wrap"><header class="hero"><div class="eyebrow">NEKO ASUKA · UNIVERSITY ENTRANCE EXAM MASTER · v20261205-P5</div
 ><h1
 >ネコ飛鳥流大学受験マスター 🎓</h1
 ><p
@@ -1511,7 +1512,7 @@ const shell=el('div','sketch-shell'),cv=el('canvas','sketch');
 cv.id='activeCanvas';
 const paperQuestion=el('div','paper-question editor-only');
 paperQuestion.append(el('strong','','問題'),el('p','',common));
-const paperInner=el('div','paper-inner');paperInner.append(paperQuestion,cv);shell.append(paperInner);
+const paperInner=el('div','paper-inner');paperInner.append(paperQuestion,cv);shell.append(paperInner);const paperSurface=el('div','paper-surface');const viewTile=document.createElement('canvas');paperSurface.append(viewTile);paperInner.append(paperSurface);paperSurface.style.display='none';viewTile.style.cssText='position:absolute;pointer-events:none;max-width:none;max-height:none';
 const workspace=el('div','answer-workspace');
 workspace.append(shell);
 a.append(workspace);
@@ -1601,7 +1602,7 @@ paperQuestion.style.marginBottom='0';
 paperQuestion.style.marginRight='0';
 if(paperQuestion.offsetHeight){paperQuestion.style.marginBottom=(paperQuestion.offsetHeight*(qScale-1))+'px';paperQuestion.style.marginRight=(w-794)+'px';}
 cv.style.display='block';cv.style.minWidth=w+'px';cv.style.maxWidth='none';cv.style.width=w+'px';
-cv.style.height=Math.round(w*paperH/3920)+'px'}zoom.onchange=applyZoom;
+cv.style.height=Math.round(w*paperH/3920)+'px';paperSurface.style.cssText='display:block;position:relative;flex:none;width:'+w+'px;height:'+Math.round(w*paperH/3920)+'px;pointer-events:none;background:white';cv.style.display='none';renderViewTile()}zoom.onchange=applyZoom;
 
 const paperTouches=new Map();
 let paperGesture=null;
@@ -2266,7 +2267,9 @@ r.item.canvasFormat='large-a4-v3';r.item.paperHeight=paperH;
 r.item.editableStrokes=JSON.parse(JSON.stringify(strokes));
 r.item.editableBase=baseImage?.src||'';
 save()}};
-const getRect=()=>cv.getBoundingClientRect();
+const getRect=()=>workspace.classList.contains('expanded')?paperSurface.getBoundingClientRect():cv.getBoundingClientRect();
+function renderViewTile(){if(!workspace.classList.contains('expanded')||paperSurface.style.display==='none')return;const r=paperSurface.getBoundingClientRect(),v=shell.getBoundingClientRect();const x=Math.max(0,Math.floor(v.left-r.left)),y=Math.max(0,Math.floor(v.top-r.top));const w=Math.min(Math.ceil(r.width-x),Math.ceil(v.right-r.left-x)),h=Math.min(Math.ceil(r.height-y),Math.ceil(v.bottom-r.top-y));if(w<=0||h<=0||!r.width||!r.height){viewTile.style.display='none';return;}viewTile.style.display='block';viewTile.style.left=x+'px';viewTile.style.top=y+'px';viewTile.style.width=w+'px';viewTile.style.height=h+'px';const d=Math.min(2,window.devicePixelRatio||1,2048/Math.max(w,h));viewTile.width=Math.max(1,Math.ceil(w*d));viewTile.height=Math.max(1,Math.ceil(h*d));const c=viewTile.getContext('2d');c.fillStyle='white';c.fillRect(0,0,viewTile.width,viewTile.height);c.drawImage(cv,x/r.width*cv.width,y/r.height*cv.height,w/r.width*cv.width,h/r.height*cv.height,0,0,viewTile.width,viewTile.height);}
+shell.addEventListener('scroll',renderViewTile,{passive:true});
 const point=e=>{const r=getRect();
 return {x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height}};
 const resize=()=>{const k=Math.min(1,4096/paperH,Math.sqrt(8000000/(3920*paperH)));cv.width=Math.max(1,Math.floor(3920*k));
@@ -2329,7 +2332,7 @@ ctx.globalAlpha=1;
 ctx.fillStyle='#fff';
 ctx.fillRect(0,0,3920,paperH);
 if(!baseImage)drawPrintedQuestions(ctx);ctx.drawImage(inkLayer,0,0,3920,paperH)}ctx.globalAlpha=1;
-ctx.globalCompositeOperation='source-over'};
+ctx.globalCompositeOperation='source-over';renderViewTile()};
 
 function updateMode(){cv.classList.toggle('writing',writingMode);
 shell.classList.toggle('writing',writingMode);
@@ -2354,7 +2357,7 @@ writingMode=false;
 workspace.classList.remove('expanded','show-tools','paper-maximized');expandPaper.textContent='解答欄を拡大';
 document.body.classList.remove('answer-open');
 paperInner.style.width='';paperInner.style.minWidth='';paperInner.style.maxWidth='';cv.style.width='';
-cv.style.height='';cv.style.minWidth='';
+cv.style.height='';cv.style.minWidth='';cv.style.display='';paperSurface.style.display='none';
 updateMode()}
 const setWritingMode=v=>{if(v){
 if(!workspace.classList.contains('expanded')){
