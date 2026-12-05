@@ -436,18 +436,18 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 ><button class="btn" id="resetBtn">初期状態へ戻す</button
 ></div
 ><section class="import-panel" id="masterMergePanel"><h3
->📥 ネコ飛鳥流大学受験マスター全体を読み込んで反映</h3
+>📥 マスター・参考書データ一括読み込み</h3
 ><p class="subj-import-notice">科目別ではなく、国語・数学ⅠAⅡBⅢC・物理・化学・社会（地理）・英語の<strong
 >6教科をまとめて</strong
->取り込むにゃ。対応する大学受験マスターの全データ入りHTML／JSONを選択。同じIDの学習項目は教材内容を更新、重複画像・重複内容を照合して未登録IDは追加し、現在の進捗・手書き答案・採点履歴・チャットURLは維持するぞ。既存項目は削除しない。<br
+>取り込むにゃ。全データ入りHTML／JSON、または参考書追加用JSONを選択。ファイル形式を自動判別するにゃ。同じIDの学習項目は教材内容を更新、重複画像・重複内容を照合して未登録IDは追加し、現在の進捗・手書き答案・採点履歴・チャットURLは維持するぞ。既存項目は削除しない。<br
 >※読み込み機能はこの1つに統合。<strong
 >既存データを消さずに一括反映</strong
 >するにゃ。</p
-><input id="masterMergeFile" type="file" accept=".html,.htm,.json,application/json,text/html" aria-label="大学受験マスター全体のHTML・JSONファイル"><div
-><button class="btn primary" id="masterMergeBtn" type="button">ネコ飛鳥流大学受験マスター全体を読み込んで反映</button
+><input id="masterMergeFile" type="file" accept=".html,.htm,.json,application/json,text/html" aria-label="マスターまたは参考書追加用HTML・JSONファイル"><div
+><button class="btn primary" id="masterMergeBtn" type="button">確認して一括反映</button
 ></div
 ><p id="masterMergeStatus" class="import-status" role="status" aria-live="polite"></p
-><div style="margin-top:16px;border-top:1px solid #ccd5df;padding-top:12px"><h3>参考書データ一括追加・更新</h3><p>ChatGPTからコピーした追加用JSONを貼り付けてにゃ。既存の答案・進捗は変更しません。</p><textarea id="bulkText" rows="6" style="width:100%;box-sizing:border-box;font-size:16px" placeholder="追加用JSONをここに貼り付け"></textarea><button type="button" class="btn" id="bulkPaste">クリップボードから貼り付け</button> <button type="button" class="btn primary" id="bulkApply">確認して一括登録</button><p id="bulkStatus" role="status" aria-live="polite"></p></div></section
+></section
 ><div class="info" style="background:#edf7ff;border-color:#b7d6ee">ブラウザでの編集は端末内に自動保存されます。別端末やライブラリには自動反映されません。大事な学習記録は「全データ入りHTMLを書き出す」またはJSONバックアップで保存してください。</div
 ><div class="stats"><div class="stat"><b
 >7</b
@@ -1290,7 +1290,7 @@ async function importMasterFile(file,status){
   const raw=await file.text();
 let obj;
 
-  if(file.name.toLowerCase().endsWith('.json'))obj=JSON.parse(raw);
+  if(file.name.toLowerCase().endsWith('.json')){obj=JSON.parse(raw.replace(/^\uFEFF/,''));if(obj?.format==='exam-material-v1'){applyBulkFile(obj,status);return;}}
 
   else{const doc=new DOMParser().parseFromString(raw,'text/html');
 const node=doc.getElementById('exam-ledger-data');
@@ -2800,13 +2800,13 @@ wrap.append(gradingReference());
  ['red','参考書・本人ノート・ChatGPT編集ノートの取り込み指示',directive],
  ['red','手書き演習・外部採点の仕様','実戦型ミニ演習は手書き → 答案確定でロック → ブラウザ版外部採点係チャットへ採点依頼一体型PNGを貼り付ける。答案の自動添付や採点結果の自動取得は行わない。解答履歴書は保存後に閲覧・コピーのみ。やり直しが可能。画面全体の正誤演出は使わない。添削画像では習字ペン風の赤丸を回答中心に対称に重ね、青レ点を誤答の先頭文字の左上に少し被せる。緑の中太習字ペン風△は底辺右端が少し上がるよう反時計回り約8度傾け、波線を△の底辺中央から開始し、底辺右半分と重ね、接合部の線幅・高さを揃えて段差や隙間なく面一にする。3記号は筆圧による太細と入り・払いを表現する。緑波線はややギザギザの角マジック風で、文字の下に間隔を空け、文字に重ねない。採点文字は中程度の太さの手書き風フォントとする。'],
  ['yellow','Excel総合台帳式の進捗・丸印表示','【Excel総合台帳と同じ進捗・状態マーク】全教科・科目・カテゴリで学習済み数／総項目数／残数／進捗率を表示する。学習済み＝②手書き演習・④ミニ問題・⑤理解済みの3条件達成。学習項目丸印は緑＝学習済み、オレンジ＝要復習、灰色＝未学習／学習中。選択中は赤く塗りつぶした丸印で明示する。進捗率は項目追加・削除・理解度・演習状態の変更で再計算する。既存データは保護する。'],
-  ['dark','保存・統合取り込みに関する厳守事項','ページ上部のマスター全体一括取り込みを使い、新規学習項目を追加し、同一IDの教材内容を更新する。既存の進捗・答案・採点履歴は保護する。Office総合台帳・総合設計台帳は変更しない。']
+  ['dark','保存・統合取り込みに関する厳守事項','ページ上部の統合ファイル読み込み（全データ入りHTML／JSONまたは参考書追加用JSON）を使い、新規学習項目を追加し、同一IDの教材内容を更新する。既存の進捗・答案・採点履歴は保護する。Office総合台帳・総合設計台帳は変更しない。']
  ];
 
  for(const [type,title,body] of content){const c=el('section','handover-card'+(type==='yellow'?'':' '+type));
 c.append(el('h3','',title),el('div','content',body));
 wrap.append(c)}
- const starter='ネコ飛鳥流大学受験マスターの引き継ぎ。\n\n'+directive+'\n\n【構成】国語・数学ⅠAⅡBⅢC・物理・化学・社会（地理）・英語・引き継ぎメッセージの7冊子。Office総合台帳式の育てる学習台帳。参考書・本人のネコ飛鳥流整理ノート・ChatGPT編集整理ノートの出典・ページ・画像IDとChatGPT独自の補足を区別し、全教科で画像および内容の重複を除外。英語・化学のA〜D全件を収録し、タイトル前に分類マークを表示。学習ポイントの動くデモは全6教科で必要に応じて用意。手書き実戦型ミニ演習・ロック・解答やり直し・外部採点係へのPNGと依頼文の受け渡し・解答履歴書を維持する。\n\n【更新時】ページ上部の統合取り込みで6教科を一括マージ。既存の学習進捗・答案・採点履歴・採点係チャットURLを消さない。';
+ const starter='ネコ飛鳥流大学受験マスターの引き継ぎ。\n\n'+directive+'\n\n【構成】国語・数学ⅠAⅡBⅢC・物理・化学・社会（地理）・英語・引き継ぎメッセージの7冊子。Office総合台帳式の育てる学習台帳。参考書・本人のネコ飛鳥流整理ノート・ChatGPT編集整理ノートの出典・ページ・画像IDとChatGPT独自の補足を区別し、全教科で画像および内容の重複を除外。英語・化学のA〜D全件を収録し、タイトル前に分類マークを表示。学習ポイントの動くデモは全6教科で必要に応じて用意。手書き実戦型ミニ演習・ロック・解答やり直し・外部採点係へのPNGと依頼文の受け渡し・解答履歴書を維持する。\n\n【更新時】ページ上部の統合取り込みで6教科を一括マージ。参考書追加用JSONは format: exam-material-v1、items 配列に subject・category・id・title と教材情報を収録する。既存の学習進捗・答案・採点履歴・採点係チャットURLを消さない。';
 
  if(state.handover&&state.handover.includes('【英語・化学の参考書画像／A〜D】')){
   state.handover=state.handover.replace(/【英語・化学の参考書画像／A〜D】[\s\S]*?(?=\n【デモ・演習】|$)/,'【英語・化学／A〜D全件収録・タイトル表示／新ルール】英語・化学はA〜Dを全件収録し、各学習項目のタイトル前にA/B/C/Dを表示する。C・Dは参考用に記録し、画像の本文・例文・解説を独立評価する。問題・例文・解説は独立判定。科学的妥当性・英語の自然さを踏まえ、判読できない内容は補わない。');
@@ -2958,7 +2958,7 @@ a.click();
 a.remove();
 setTimeout(()=>URL.revokeObjectURL(u),60000)}$('masterMergeBtn').onclick=()=>{const file=$('masterMergeFile').files?.[0];
 const status=$('masterMergeStatus');
-if(!file){status.textContent='まずマスター全体のHTML／JSONファイルを選んでにゃ。';
+if(!file){status.textContent='まずマスターまたは参考書追加用ファイルを選んでにゃ。';
 return}importMasterFile(file,status)};
 
 function prepareBulk(raw, current){
@@ -2979,8 +2979,12 @@ function prepareBulk(raw, current){
  }
  return {next,added,updated,duplicates};
 }
-$('bulkPaste').onclick=async()=>{try{$('bulkText').value=await navigator.clipboard.readText();$('bulkStatus').textContent='貼り付け完了';}catch(e){$('bulkStatus').textContent='入力欄を長押しして手動で貼り付けてにゃ。';}};
-$('bulkApply').onclick=()=>{const status=$('bulkStatus');try{const result=prepareBulk($('bulkText').value,state);const msg='新規 '+result.added+' 件・更新 '+result.updated+' 件・重複除外 '+result.duplicates+' 件';if(!confirm(msg+'。登録しますか？'))return;localStorage.setItem(STORAGE,JSON.stringify(result.next));state=result.next;opened=null;selected=null;render();status.textContent='登録完了：'+msg;$('bulkText').value='';}catch(e){status.textContent='登録できません：'+e.message;}};
+function applyBulkFile(obj,status){
+ const result=prepareBulk(JSON.stringify(obj),state);
+ const msg='新規 '+result.added+' 件・更新 '+result.updated+' 件・重複除外 '+result.duplicates+' 件';
+ if(!confirm(msg+'。登録しますか？')){status.textContent='登録を中止しました。';return;}
+ localStorage.setItem(STORAGE,JSON.stringify(result.next));state=result.next;opened=null;selected=null;render();status.textContent='登録完了：'+msg;$('masterMergeFile').value='';
+}
 
 $('saveBtn').onclick=()=>{save();
 render();
