@@ -824,12 +824,12 @@ const code=classCode(item);
 const span=el('span','class-mark '+(code?'class-'+code:'class-pending'),code||'未');
 span.title=code?('分類 '+code):'未分類（A〜Dを設定してください）';
 span.setAttribute('aria-label',code?'分類'+code:'未分類');
-return span}function labeledTitle(parent,item,sub){const badge=classMarker(item,sub);
+return span}function displayProblemTitle(title){return String(title||'').replace(/^\s*[・･]?\s*ニューアクションフロンティア\s*p\.?\s*\d+(?:\s*[-–〜～]\s*\d+)?\s*[／/]\s*/u,'')}function labeledTitle(parent,item,sub){const badge=classMarker(item,sub);
 if(badge)parent.append(badge);
-parent.append(el('strong','',item.title));
+parent.append(el('strong','',displayProblemTitle(item.title)));
 return parent}
 const find=id=>{for(const [sub,obj] of Object.entries(state.subjects))for(const [cat,items] of Object.entries(obj.categories)){let i=items.findIndex(x=>x.id===id);
-if(i>=0)return {sub,cat,items,i,item:items[i]}}return null};
+if(i>=0)return {sub,cat,items,i,item:items[i]}; for(let j=0;j<items.length;j++){const child=items[j].exerciseRecord;if(child?.id===id)return {sub,cat,items,i:j,item:child,parent:items[j]};}}return null};
 
 const all=()=>Object.values(state.subjects).flatMap(s=>Object.values(s.categories).flat());
 
@@ -972,7 +972,7 @@ btn.append(dot,tx);
 render();
 if(selected)requestAnimationFrame(()=>document.querySelector('.lesson')?.scrollIntoView({block:'start'}))};
 body.append(btn);
-if(isSelected)body.append(renderLesson(item))
+if(isSelected)body.append(renderPairedLesson(item))
    }wrap.append(body)}cb.append(wrap)
  }
  const add=el('button','btn','＋ この科目に学習項目を追加');
@@ -1376,6 +1376,7 @@ added++
     }
    }
   }
+  if(obj.referenceImageStore)state.referenceImageStore={...(state.referenceImageStore||{}),...obj.referenceImageStore};
   // 参考書登録も名称と科目で追加・更新。端末側の読書進捗・メモは優先する。
   if(Array.isArray(obj.books))for(const book of obj.books){
    if(!book||!order.includes(book.subject)||!String(book.title||'').trim())continue;
@@ -1423,6 +1424,15 @@ d.append(title,tools,scroll,el('p','',cleanGradeComment(entry.comment)||''));
 document.body.append(d);
 d.onclose=()=>d.remove();
 d.showModal()}
+function appendReferenceImages(parent,item,field='referenceImages',label='参考書原画像'){for(const key of String(item[field]||'').split(',').filter(Boolean)){const src=state.referenceImageStore?.[key];if(!src||!src.startsWith('data:image/jpeg;base64,'))continue;const details=el('details','reference-photo');details.open=true;details.append(el('summary','',label+'（タップで開閉）'));const img=el('img');img.src=src;img.alt='参考書原画像';img.style.cssText='width:100%;height:auto;display:block;cursor:zoom-in';img.onclick=()=>{const d=el('dialog');d.style.cssText='max-width:96vw;max-height:95vh;width:96vw;padding:8px;overflow:auto';const close=el('button','btn','閉じる');close.onclick=()=>d.close();const zoom=el('img');zoom.src=src;zoom.style.cssText='width:100%;height:auto';zoom.onclick=()=>{zoom.style.width=zoom.style.width==='100%'?'200%':'100%'};d.append(close,zoom);document.body.append(d);d.addEventListener('close',()=>d.remove());d.showModal()};details.append(img);parent.append(details);}}
+const pairModes=new Map();
+function renderPairedLesson(item){
+ if(!item.exerciseImages)return renderLesson(item);
+ if(!item.exerciseRecord)item.exerciseRecord={id:item.id+'-exercise',mastery:'未学習',practiceDone:false,quizDone:false,note:'',image:'',answerHistory:[],answerLocked:false,judgment:null};
+ const child=item.exerciseRecord; Object.assign(child,{title:item.title.replace('例題','演習問題'),source:item.source,page:item.exercisePage||item.page,level:item.level,question:'参考書の問題画像を参照',questionImages:item.exerciseImages,description:'演習問題',noModel:true});
+ const wrap=el('div');const tabs=el('div','row');const mode=pairModes.get(item.id)||'example';
+ for(const [key,label] of [['example','例題'],['exercise','演習問題']]){const b=el('button','btn'+(mode===key?' primary':''),label);b.onclick=()=>{pairModes.set(item.id,key);render()};tabs.append(b)}wrap.append(tabs,renderLesson(mode==='exercise'?child:item));return wrap;
+}
 function renderLesson(item){strokes=[];
 drawing=false;
 locked=false;
@@ -1449,6 +1459,8 @@ a.append(nameRow);
 a=section('② 説明＋実戦型ミニ演習');
 if(item.provenance)a.append(el('p','muted','出典・補足の区別：'+item.provenance));
 a.append(el('p','',item.description||'説明は未登録。'));
+appendReferenceImages(a,item);
+appendReferenceImages(a,item,'questionImages','問題画像');
 addLearningDemo(a,item);
 a.append(el('h4','','✍ 実戦型ミニ演習'));
 a.append(el('p','',item.question||'問題文は未登録。'));
@@ -1682,12 +1694,13 @@ paperGesture=null;
 writingMode=!writingMode;
 updateMode()};
 const actions=el('div','row answer-actions'),submit=el('button','btn primary','解答を確定してロック'),redo=el('button','btn','もう一度解く'),show=el('button','btn','模範解答を表示');
-actions.append(submit,redo,show);
+actions.append(submit,redo);if(!item.noModel&&!item.exerciseImages)actions.append(show);
 a.append(actions);
 const model=el('div','model');
 model.hidden=true;
 model.append(el('strong','','模範解答'),el('p','',item.answer||'未登録'),el('strong','','解説'),el('p','',item.explanation||'未登録'));
-a.append(model);
+if(!item.noModel&&!item.exerciseImages)appendReferenceImages(model,item,'solutionImages','模範解答・解説画像');
+if(!item.noModel&&!item.exerciseImages)a.append(model);
 const status=el('p','muted','ペンで答案を書き、確定したら外部チャット係に採点を頼んでにゃ。');
 a.append(status);
 
@@ -1759,7 +1772,7 @@ g.font=font+'px sans-serif';
 const lines=[];
 for(const para of promptText().split('\n')){let row='';
 for(const ch of para){if(row&&g.measureText(row+ch).width>W-2*pad){lines.push(row);
-row=''}row+=ch}lines.push(row)}const header=pad*2+line*(lines.length+1);
+row=''}row+=ch}lines.push(row)}const qimgs=[];for(const key of String(item.questionImages||'').split(',').filter(Boolean)){const src=state.referenceImageStore?.[key];if(src){const im=new Image();im.src=src;await im.decode();qimgs.push(im)}} const qh=qimgs.reduce((n,im)=>n+Math.round((W-2*pad)*im.naturalHeight/im.naturalWidth)+pad,0);const header=pad*2+line*(lines.length+1)+qh;
 const rw=Math.min(W-2*pad,ref.naturalWidth*2),rh=Math.round(rw*ref.naturalHeight/ref.naturalWidth);
 out.height=header+cv.height+rh+pad*3+line*2;
 if(out.width*out.height>100000000)throw Error('画像が大きすぎます');
@@ -1769,7 +1782,7 @@ g.fillStyle='#17212b';
 g.font=font+'px sans-serif';
 g.textBaseline='top';
 lines.forEach((v,i)=>g.fillText(v,pad,pad+i*line));
-g.fillText('【手書き答案：ここだけを添削】',pad,header-line);
+let qy=pad+lines.length*line;for(const im of qimgs){const h=Math.round((W-2*pad)*im.naturalHeight/im.naturalWidth);g.drawImage(im,pad,qy,W-2*pad,h);qy+=h+pad;}g.fillText('【手書き答案：ここだけを添削】',pad,header-line);
 g.drawImage(cv,0,header);
 const ry=header+cv.height+pad;
 g.fillText('【正式採点方式の見本：採点対象外】',pad,ry);
@@ -2261,7 +2274,12 @@ compactMode.textContent=writingMode?"固定解除・移動":"位置固定・筆�
 shell.classList.toggle("position-fixed",writingMode);
 compactMode.disabled=locked;
 sketchHint.textContent=locked?'🔒 確定済み答案':workspace.classList.contains('expanded')?(writingMode?'筆記モード：書き込み可能。移動モードで用紙をスクロール。':'移動モード：1本指でスクロール、2本指で用紙を拡大・縮小。'):'答案欄をタップしてA4編集画面を開くにゃ。'}
-function closeWorkspace(){paperTouches.clear();
+let answerBackHandler=null;
+function closeWorkspace(fromBack=false){
+const wasExpanded=workspace.classList.contains('expanded');
+if(answerBackHandler){window.removeEventListener('popstate',answerBackHandler);answerBackHandler=null;}
+if(wasExpanded&&!fromBack&&window.history.state?.nekoAnswer===item.id)window.history.back();
+paperTouches.clear();
 paperGesture=null;
 activePointers.clear();
 creationBlocked=false;
@@ -2274,7 +2292,13 @@ document.body.classList.remove('answer-open');
 cv.style.width='';
 cv.style.height='';
 updateMode()}
-const setWritingMode=v=>{if(v){workspace.classList.add('expanded');
+const setWritingMode=v=>{if(v){
+if(!workspace.classList.contains('expanded')){
+ window.history.pushState({...window.history.state,nekoAnswer:item.id},'',window.location.href);
+ answerBackHandler=()=>{try{if(!locked)saveDrawing(false)}finally{closeWorkspace(true)}};
+ window.addEventListener('popstate',answerBackHandler);
+}
+workspace.classList.add('expanded');
 document.body.classList.add('answer-open');
 workspace.classList.remove('show-tools');
 compactTools.textContent='ペン・倍率';
@@ -2464,14 +2488,14 @@ save()}};
 a.append(note);
 const edit=el('button','btn','この学習項目を編集'),del=el('button','btn','削除');
 edit.onclick=()=>showEditor(active,opened,item.id);
-del.onclick=()=>{if(item.answerHistory?.length){alert('この学習項目には保存済みの採点履歴があるため削除できないにゃ。履歴を保持したまま利用してにゃ。');
+del.onclick=()=>{if(item.answerHistory?.length||item.exerciseRecord?.answerHistory?.length||item.exerciseRecord?.image){alert('この学習項目には保存済みの採点履歴があるため削除できないにゃ。履歴を保持したまま利用してにゃ。');
 return}if(!confirm('この項目と手書き記録を削除する？'))return;
 let r=find(item.id);
 if(r){r.items.splice(r.i,1);
 selected=null;
 save();
 render()}};
-box.append(edit,del);
+if(!item.noModel)box.append(edit,del);
 return box}
 function showEditor(sub,cat,id=null){editingId=id;
 const editor=$('editor'),f=$('form');
@@ -2965,7 +2989,7 @@ function prepareBulk(raw, current){
  const obj=JSON.parse(raw.trim().replace(/^```(?:json)?\s*/i,'').replace(/\s*```$/,''));
  if(obj.format!=='exam-material-v1'||!Array.isArray(obj.items)||!obj.items.length)throw Error('exam-material-v1 形式の items 配列が必要です');
  const next=JSON.parse(JSON.stringify(current)), seen=new Set(); let added=0,updated=0,duplicates=0;
- const fields=['title','level','source','sourceType','sourceImageIds','classification','page','description','provenance','question','answer','explanation','hint','quiz','quizAnswer','demoType'];
+ const fields=['title','level','source','sourceType','sourceImageIds','classification','page','description','provenance','question','answer','explanation','hint','quiz','quizAnswer','demoType','referenceImages','questionImages','solutionImages','exerciseImages','exercisePage'];
  for(const entry of obj.items){
   if(!entry||!order.includes(entry.subject)||typeof entry.category!=='string'||!entry.category.trim()||['__proto__','constructor','prototype'].includes(entry.category)||typeof entry.id!=='string'||!entry.id.trim()||typeof entry.title!=='string'||!entry.title.trim())throw Error('科目・カテゴリ・ID・タイトルを確認してください');
   if(seen.has(entry.id))throw Error('入力内の重複ID：'+entry.id); seen.add(entry.id);
@@ -2977,6 +3001,7 @@ function prepareBulk(raw, current){
   if(!Object.hasOwn(dest,entry.category))dest[entry.category]=[];
   dest[entry.category].push({id:entry.id,sourceType:'参考書',demoType:'none',...data,mastery:'未学習',practiceDone:false,quizDone:false,note:'',image:'',answerHistory:[],answerLocked:false,judgment:null});added++;
  }
+ if(obj.referenceImageStore){next.referenceImageStore={...(next.referenceImageStore||{})};for(const [key,value] of Object.entries(obj.referenceImageStore)){if(!/^[a-zA-Z0-9_-]+$/.test(key)||typeof value!=='string'||!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(value))throw Error('画像データ形式が不正です');next.referenceImageStore[key]=value;}}
  return {next,added,updated,duplicates};
 }
 function applyBulkFile(obj,status){
