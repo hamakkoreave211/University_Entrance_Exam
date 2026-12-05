@@ -1462,14 +1462,14 @@ function renderLesson(item){
 const rawQuestion=String(item.question||'');
 const placeholder=/^\s*参考書画像(?:画像)?を参照(?:してにゃ)?[。！!]?\s*$/.test(rawQuestion);
 const qtext=placeholder?'':rawQuestion;
-const parts=qtext.split(/\n(?=\s*(?:\([0-9]+\)|（[0-9]+）|【))/).map(t=>t.trim()).filter(Boolean);
-const multi=parts.length>1||/^\s*(?:\([0-9]+\)|（[0-9]+）|【)/.test(qtext);
-const common=multi&&! /^(?:\([0-9]+\)|（[0-9]+）|【)/.test(parts[0]||'')?parts.shift():multi?'':qtext;
+const parts=qtext.split(/\n(?=\s*(?:\([0-9]+\)|（[0-9]+）|【|\[[0-9]+\]))/).map(t=>t.trim()).filter(Boolean);
+const multi=parts.length>1||/^\s*(?:\([0-9]+\)|（[0-9]+）|【|\[[0-9]+\])/.test(qtext);
+const common=multi&&! /^(?:\([0-9]+\)|（[0-9]+）|【|\[[0-9]+\])/.test(parts[0]||'')?parts.shift():multi?'':qtext;
 const prompts=multi?parts:[];
 const oldPaper=!!(item.image||item.editableStrokes?.length);
-const paperH=oldPaper?(item.paperHeight||5546):prompts.length>7?11092:5546;
+const paperH=oldPaper?(item.paperHeight||5546):Math.max(5546,prompts.length*1000);
 const paperWeights=prompts.map(t=>/グラフ|証明|確かめ|方程式|軸と頂点/.test(t+' '+common)?1.6:1);
-function drawPrintedQuestions(c){if(!prompts.length)return;c.save();c.fillStyle='#202020';c.font='80px sans-serif';c.textBaseline='top';let y=90;const total=paperWeights.reduce((a,b)=>a+b,0);for(let i=0;i<prompts.length;i++){let line='';for(const ch of prompts[i]){if(ch==='\n'||c.measureText(line+ch).width>cv.width-220){c.fillText(line,100,y);y+=100;line='';if(ch==='\n')continue;}line+=ch;}c.fillText(line,100,y);const end=Math.min(cv.width-100,100+c.measureText(line).width+35);c.beginPath();c.setLineDash([55,18,7,18]);c.strokeStyle='#777';c.lineWidth=3;c.moveTo(end,y+85);c.lineTo(cv.width-100,y+85);c.stroke();c.setLineDash([]);y=90+(paperH-180)*paperWeights.slice(0,i+1).reduce((a,b)=>a+b,0)/total;}c.restore();}
+function drawPrintedQuestions(c){if(!prompts.length)return;c.save();c.fillStyle='#202020';c.font='80px sans-serif';c.textBaseline='top';let y=90;const total=paperWeights.reduce((a,b)=>a+b,0);for(let i=0;i<prompts.length;i++){let line='';for(const ch of prompts[i]){if(ch==='\n'||c.measureText(line+ch).width>cv.width-220){c.fillText(line,100,y);y+=100;line='';if(ch==='\n')continue;}line+=ch;}c.fillText(line,100,y);const end=Math.min(cv.width-100,100+c.measureText(line).width+35);c.beginPath();c.setLineDash([55,18,7,18]);c.strokeStyle='#777';c.lineWidth=12;c.moveTo(end,y+40);c.lineTo(cv.width-12,y+40);c.stroke();c.setLineDash([]);y=90+(paperH-180)*paperWeights.slice(0,i+1).reduce((a,b)=>a+b,0)/total;}c.restore();}
 strokes=[];
 drawing=false;
 locked=false;
@@ -2889,6 +2889,7 @@ wrap.append(c)}
  if(!state.handover.includes('【ChatGPTライブラリ保存先・最新版HTML】'))state.handover += '\n\n'+libraryFileNote;
 
  state.handover=tidyHandover(state.handover);
+ if(!state.handover.includes("【全科目共通・回答用紙の一点鎖線】"))state.handover+="\n\n"+"【全科目共通・回答用紙の一点鎖線】 共通問題文を保持し、小問・テーマ・個別に求める値を独立配置。見出し中央から右端まで中程度の一点鎖線。記述量に応じて余白を確保。未登録問題は再送依頼。例題と演習は同一項目。更新ごとに正式マスター上書き・引き継ぎ更新・関連ファイル添付。";
 
  if(!state.handover.includes('【重要：参考書画像に引かれた赤線・色線・書き込みは無視する】')){
   state.handover += '\n\n【重要：参考書画像に引かれた赤線・色線・書き込みは無視する】A〜D分類は画像の本文・問題・例文・解説の実質的な内容に基づいて独立に行い、参考書への新たな赤線も不要。';
