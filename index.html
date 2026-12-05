@@ -825,7 +825,7 @@ if(!Array.isArray(state.books))state.books=[];
 if(!String(state.handover||'').includes('【全チャプター共通・参考書順と問題文】'))state.handover=(state.handover||'')+"\n\n"+"【全チャプター共通・参考書順と問題文】参考書掲載順を厳守し、chapterId と chapterOrder（文字列の連番）を登録する。まとめ・Quick Check・Go Ahead・問題編は番号込みの【】見出し。例題は小さい四角枠、演習は濃い灰緑色の四角塗りつぶしに白抜き小文字。例題と演習は同一項目で答案・採点は独立。問題画像のみ収録し、question と exerciseQuestion に原画像の設問・数式・条件・全小問を記録する。参照指示や創作問題で代用しない。本文のみのまとめには架空の設問を作らない。既存ID・保存キー・答案・採点履歴を維持する。";
 if(!String(state.handover||'').includes('【全問共通・回答用紙レイアウト改訂】'))state.handover=(state.handover||'')+"\n\n"+'【全問共通・回答用紙レイアウト改訂】 一点鎖線は丸括弧の小問と独立した【回答項目】に、中字・1行目の文字中央・右端まで。分類見出しと共通文は線なし。倍率変更時は問題文の折り返しを固定。問題ごとに独立した記述欄を設け、グラフ等は広くする。2%でも画面幅を下回らない。参考書原画像欄は非表示。既存答案を維持。';
 if(!String(state.handover||'').includes('【回答用紙・微調整20261205】'))state.handover=(state.handover||'')+'\n\n'+"【回答用紙・微調整20261205】 中字の一点鎖線を小問・独立回答項目の1行目中央から右端まで描く。分類見出し・共通文は線なし。数式付番は…①形式。参考書画像表示欄は撤廃し画像データは維持。倍率変更で問題文の折り返しを変えない。";
-function applyOfficialHandover(value){const block="【全科目・全参考書共通／正式仕様20261205】\n本項は過去の回答用紙・問題追加・更新運用の記述と矛盾する場合に優先する。今後追加・修正する全科目・全参考書の全問題に適用する。\n・共通問題文と分類見出しには一点鎖線を引かない。番号付き小問と独立した回答項目（【f(2)】等）には、中字の一点鎖線を問題文の1行目の文字の高さ中央から右端ギリギリまで引く。複数行でも1行目の横から引く。\n・問題ごとに独立した回答スペースを設け、想定記述量に応じ縦幅を調整する。最小2%を含む全倍率で回答用紙の全範囲を有効活用し、横幅・縦幅をバランスよく配分する。拡大縮小時は問題文の折り返しと筆記・鎖線との相対位置を維持する。問題文の欠落・重複・重なり・切れを防ぐ。\n・数式の付番がある場合は…①、…②の形式に統一。例題は四角枠、演習は塗りつぶし・白抜き文字で、対応する例題と同じ学習項目に配置し答案・採点は独立させる。動く丸印と例題ラベルの高さは学習項目タイトル1行目の中央に合わせる。学習タイトルの文言は変更しない。\n・参考書画像の表示欄は不要。既存画像データは保持し、問題文・条件・数式・全小問を正確に登録する。判読不能・未登録の問題は番号を示して再送依頼し、参照指示や創作問題で代用しない。\n・既存ID・保存キー・進捗・手書き答案・採点履歴・メモ・チャットURLを維持する。\n・内容更新ごとにライブラリ正式マスター「☆ネコ飛鳥流大学受験マスター.html」を同名上書きし、引き継ぎメッセージ欄を更新し、関連ファイルを添付する。index.html修正時は最新版HTML、必要時のJSON、GitHubアップロード先 https://github.com/hamakkoreave211/University_Entrance_Exam/upload/main と最新起動リンク https://hamakkoreave211.github.io/University_Entrance_Exam/ （更新ごとにキャッシュ回避用バージョンを付与）を提示する。ブラウザ上の実機確認はユーザーが行う。公開リポジトリには個人の学習データを含めない。\n【正式仕様20261205・終了】";const old=String(value||"");return old.includes(block)?old:old.trim()+"\n\n"+block;}
+function applyOfficialHandover(value){const block="【全科目・全参考書共通／正式仕様20261205】\n本項は過去の回答用紙・問題追加・更新運用の記述と矛盾する場合に優先する。今後追加・修正する全科目・全参考書の全問題に適用する。\n・共通問題文と分類見出しには一点鎖線を引かない。番号付き小問と独立した回答項目（【f(2)】等）には、中字の一点鎖線を問題文の1行目の文字の高さ中央から右端ギリギリまで引く。複数行でも1行目の横から引く。\n・問題ごとに独立した回答スペースを設け、想定記述量に応じ縦幅を調整する。最小2%を含む全倍率で回答用紙の全範囲を有効活用し、横幅・縦幅をバランスよく配分する。拡大縮小時は問題文の折り返しと筆記・鎖線との相対位置を維持する。問題文の欠落・重複・重なり・切れを防ぐ。\n・数式の付番がある場合は…①、…②の形式に統一。例題は四角枠、演習は塗りつぶし・白抜き文字で、対応する例題と同じ学習項目に配置し答案・採点は独立させる。動く丸印と例題ラベルの高さは学習項目タイトル1行目の中央に合わせる。学習タイトルの文言は変更しない。\n・参考書画像の表示欄は不要。既存画像データは保持し、問題文・条件・数式・全小問を正確に登録する。判読不能・未登録の問題は番号を示して再送依頼し、参照指示や創作問題で代用しない。\n・既存ID・保存キー・進捗・手書き答案・採点履歴・メモ・チャットURLを維持する。\n・内容更新ごとにライブラリ正式マスター「☆ネコ飛鳥流大学受験マスター.html」を同名上書きし、引き継ぎメッセージ欄を更新し、関連ファイルを添付する。index.html修正時は最新版HTML、必要時のJSON、GitHubアップロード先 https://github.com/hamakkoreave211/University_Entrance_Exam/upload/main と最新起動リンク https://hamakkoreave211.github.io/University_Entrance_Exam/ （更新ごとにキャッシュ回避用バージョンを付与）を提示する。ブラウザ上の実機確認はユーザーが行う。公開リポジトリには個人の学習データを含めない。\n【正式仕様20261205・終了】";const old=String(value||"");const axisNote="【座標軸描画・20261205】2D・3D座標軸は中字（答案一点鎖線と同じ基準14）、新規タップ配置は従来の2倍。正方向矢印を保持し、軸名x・y・zを先端付近に配置。図形の拡大縮小に軸線・矢印・軸名を比例連動させる。既存答案は削除しない。";const merged=old.includes(block)?old:old.trim()+"\n\n"+block;return merged.includes(axisNote)?merged:merged+"\n\n"+axisNote;}
 state.handover=applyOfficialHandover(state.handover);
 const order=Object.keys(SEED.subjects),handover='引き継ぎメッセージ';
 let active=order[0],opened=null,selected=null,editingId=null;
@@ -2193,6 +2193,7 @@ dist=st.shape==='dot'?Math.max(0,q-rad):Math.abs(q-rad)}if(dist<=tol+(st.width||
 best=st}}return best}function startGesture(){const ps=[...fingers.values()];
 if(!selectedShape||selectedShape.fixed||!ps.length){gesture=null;
 return}const a=ps[0],b=ps[1]||a;
+if(isAxis(selectedShape)&&!selectedShape.axisBaseSpan){const a=selectedShape.points[0],b=selectedShape.points.at(-1);selectedShape.axisBaseSpan=Math.hypot((b.x-a.x)*cv.width,(b.y-a.y)*cv.height)||1;}
 gesture={points:selectedShape.points.map(p=>({...p})),center:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},dist:Math.hypot((a.x-b.x)*3920,(a.y-b.y)*paperH),count:ps.length}}function moveGesture(){if(!gesture||!selectedShape||selectedShape.fixed)return;
 const ps=[...fingers.values()],a=ps[0],b=ps[1]||a;
 if(!a)return;
@@ -2289,8 +2290,10 @@ if(st.shape&&st.shape!=='free'){const a=st.points[0],b=st.points[st.points.lengt
 ctx.beginPath();
 const line=(a,b,c,d)=>{ctx.moveTo(a,b);
 ctx.lineTo(c,d)};
+const axisScale=isAxis(st)?Math.max(.001,Math.hypot(w,h)/(st.axisBaseSpan||Math.hypot(w,h)||1)):1;
+const axisArrow=(st.axisArrow||84)*axisScale;
 const arrow=(a,b,c,d)=>{line(a,b,c,d);
-const q=Math.atan2(d-b,c-a),l=16;
+const q=Math.atan2(d-b,c-a),l=axisArrow;
 line(c,d,c-l*Math.cos(q-.45),d-l*Math.sin(q-.45));
 line(c,d,c-l*Math.cos(q+.45),d-l*Math.sin(q+.45))};
 if(['line','lineV','lineH','lineD'].includes(st.shape))line(x,y,X,Y);
@@ -2300,14 +2303,15 @@ ctx.lineTo(X,Y);
 ctx.lineTo(x,Y);
 ctx.closePath()}else if(['circle','dot'].includes(st.shape)){ctx.ellipse(x+w/2,y+h/2,Math.max(2,Math.min(Math.abs(w),Math.abs(h))/2),Math.max(2,Math.min(Math.abs(w),Math.abs(h))/2),0,0,Math.PI*2);
 if(st.shape==='dot')ctx.fill()}else{const l=Math.min(x,X),r=Math.max(x,X),t=Math.min(y,Y),d=Math.max(y,Y),cx=(l+r)/2,cy=(t+d)/2;
+ctx.lineWidth=14*axisScale;
 arrow(l,cy,r,cy);
 arrow(cx,d,cx,t);
 if(st.shape==='axes3')arrow(cx+(r-l)*.3,cy-(d-t)*.3,cx-(r-l)*.4,cy+(d-t)*.4);
-ctx.font='24px sans-serif';
-ctx.fillText('x',r-18,cy-10);
-ctx.fillText(st.shape==='axes3'?'z':'y',cx+8,t+24);
-if(st.shape==='axes3')ctx.fillText('y',l+8,d-8);
-ctx.fillText('O',cx+8,cy+25)}if(st.shape!=='dot')ctx.stroke()}else if(st.points.length===1){ctx.arc(st.points[0].x*cv.width,st.points[0].y*cv.height,ctx.lineWidth/2,0,Math.PI*2);
+const f=(st.axisFont||100)*axisScale;ctx.font=`italic ${f}px sans-serif`;ctx.textBaseline='alphabetic';
+ctx.fillText('x',r+f*.16,cy+f*.85);
+ctx.fillText(st.shape==='axes3'?'z':'y',cx-f*.8,t-f*.18);
+if(st.shape==='axes3')ctx.fillText('y',cx-(r-l)*.4-f*.85,cy+(d-t)*.4+f*.8);
+ctx.fillText('O',cx+f*.18,cy+f*.9)}if(st.shape!=='dot')ctx.stroke()}else if(st.points.length===1){ctx.arc(st.points[0].x*cv.width,st.points[0].y*cv.height,ctx.lineWidth/2,0,Math.PI*2);
 ctx.fill()}else ctx.stroke()}if(ctx.canvas===inkLayer){ctx=cv.getContext('2d');
 ctx.globalCompositeOperation='source-over';
 ctx.globalAlpha=1;
@@ -2419,7 +2423,7 @@ const st=strokecurrent;
 strokecurrent=null;
 if(st.shape!=='free'){if(e.type!=='pointerup'){const i=strokes.indexOf(st);
 if(i>=0)strokes.splice(i,1)}else{const p=st.points[0],d= Math.min(980, Math.max(12, (['circle','dot'].includes(st.shape)?18:42)*3920/Math.max(1,getRect().width)));
-let dx=d,dy=d;
+let dx=d,dy=d;if(isAxis(st)){dx*=2;dy*=2;st.axisBaseSpan=Math.hypot(dx*2,dy*2);st.axisArrow=84;st.axisFont=100;st.width=14;}
 if(st.shape==='lineV')dx=0;
 if(st.shape==='lineH')dy=0;
 st.points=[{x:p.x-dx/3920,y:p.y-dy/paperH},{x:p.x+dx/3920,y:p.y+dy/paperH}];
