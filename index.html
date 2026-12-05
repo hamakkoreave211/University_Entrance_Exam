@@ -471,7 +471,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 ></div
 ><div class="stat"><b id="doneCount">0</b
 ><span
->学習済み項目（②④⑤完了）</span
+>学習済み項目（②③完了）</span
 ></div
 ></div
 ><div id="app"></div
@@ -561,16 +561,9 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 ><textarea name="explanation"></textarea
 ></div
 ><div class="field"><label
->③ 覚えるべき公式・用語・ポイント</label
+>② 覚えるべき公式・用語・ポイント</label
 ><textarea name="hint"></textarea
 ></div
-><div class="field"><label
->④ ミニ問題（短い確認問題）</label
-><textarea name="quiz"></textarea
-></div
-><div class="field"><label
->④ ミニ問題の正答</label
-><input name="quizAnswer"></div
 ><div class="row"><button class="btn primary" type="submit">この項目を保存</button
 ><button class="btn" type="button" id="cancelBtn">キャンセル</button
 ></div
@@ -825,7 +818,7 @@ if(!Array.isArray(state.books))state.books=[];
 if(!String(state.handover||'').includes('【全チャプター共通・参考書順と問題文】'))state.handover=(state.handover||'')+"\n\n"+"【全チャプター共通・参考書順と問題文】参考書掲載順を厳守し、chapterId と chapterOrder（文字列の連番）を登録する。まとめ・Quick Check・Go Ahead・問題編は番号込みの【】見出し。例題は小さい四角枠、演習は濃い灰緑色の四角塗りつぶしに白抜き小文字。例題と演習は同一項目で答案・採点は独立。問題画像のみ収録し、question と exerciseQuestion に原画像の設問・数式・条件・全小問を記録する。参照指示や創作問題で代用しない。本文のみのまとめには架空の設問を作らない。既存ID・保存キー・答案・採点履歴を維持する。";
 if(!String(state.handover||'').includes('【全問共通・回答用紙レイアウト改訂】'))state.handover=(state.handover||'')+"\n\n"+'【全問共通・回答用紙レイアウト改訂】 一点鎖線は丸括弧の小問と独立した【回答項目】に、中字・1行目の文字中央・右端まで。分類見出しと共通文は線なし。倍率変更時は問題文の折り返しを固定。問題ごとに独立した記述欄を設け、グラフ等は広くする。2%でも画面幅を下回らない。参考書原画像欄は非表示。既存答案を維持。';
 if(!String(state.handover||'').includes('【回答用紙・微調整20261205】'))state.handover=(state.handover||'')+'\n\n'+"【回答用紙・微調整20261205】 中字の一点鎖線を小問・独立回答項目の1行目中央から右端まで描く。分類見出し・共通文は線なし。数式付番は…①形式。参考書画像表示欄は撤廃し画像データは維持。倍率変更で問題文の折り返しを変えない。";
-function applyOfficialHandover(value){const block="【全科目・全参考書共通／正式仕様20261205】\n本項は過去の回答用紙・問題追加・更新運用の記述と矛盾する場合に優先する。今後追加・修正する全科目・全参考書の全問題に適用する。\n・共通問題文と分類見出しには一点鎖線を引かない。番号付き小問と独立した回答項目（【f(2)】等）には、中字の一点鎖線を問題文の1行目の文字の高さ中央から右端ギリギリまで引く。複数行でも1行目の横から引く。\n・問題ごとに独立した回答スペースを設け、想定記述量に応じ縦幅を調整する。最小2%を含む全倍率で回答用紙の全範囲を有効活用し、横幅・縦幅をバランスよく配分する。拡大縮小時は問題文の折り返しと筆記・鎖線との相対位置を維持する。問題文の欠落・重複・重なり・切れを防ぐ。\n・数式の付番がある場合は…①、…②の形式に統一。例題は四角枠、演習は塗りつぶし・白抜き文字で、対応する例題と同じ学習項目に配置し答案・採点は独立させる。動く丸印と例題ラベルの高さは学習項目タイトル1行目の中央に合わせる。学習タイトルの文言は変更しない。\n・参考書画像の表示欄は不要。既存画像データは保持し、問題文・条件・数式・全小問を正確に登録する。判読不能・未登録の問題は番号を示して再送依頼し、参照指示や創作問題で代用しない。\n・既存ID・保存キー・進捗・手書き答案・採点履歴・メモ・チャットURLを維持する。\n・内容更新ごとにライブラリ正式マスター「☆ネコ飛鳥流大学受験マスター.html」を同名上書きし、引き継ぎメッセージ欄を更新し、関連ファイルを添付する。index.html修正時は最新版HTML、必要時のJSON、GitHubアップロード先 https://github.com/hamakkoreave211/University_Entrance_Exam/upload/main と最新起動リンク https://hamakkoreave211.github.io/University_Entrance_Exam/ （更新ごとにキャッシュ回避用バージョンを付与）を提示する。ブラウザ上の実機確認はユーザーが行う。公開リポジトリには個人の学習データを含めない。\n【正式仕様20261205・終了】";const old=String(value||"");const axisNote="【座標軸描画・20261205】2D・3D座標軸は中字（答案一点鎖線と同じ基準14）、新規タップ配置は従来の2倍。正方向矢印を保持し、軸名x・y・zを先端付近に配置。図形の拡大縮小に軸線・矢印・軸名を比例連動させる。既存答案は削除しない。";const merged=old.includes(block)?old:old.trim()+"\n\n"+block;const withAxis=merged.includes(axisNote)?merged:merged+"\n\n"+axisNote;const shapeNote="【図形描画・20261205】全図形の線は座標軸と同じ中字14を基準とする。直線系・座標軸の初期サイズは維持し、塗り丸・円・四角・三角は座標軸上で自然な小型サイズにする。小型図形は中心周辺に約94 CSS px四方の非表示選択領域を確保し、移動・ピンチ拡大縮小を可能にする。既存図形の座標・答案データは保持する。index.html修正ごとに引き継ぎ欄にも反映する。";const withShapes=withAxis.includes(shapeNote)?withAxis:withAxis+"\n\n"+shapeNote;const latest="【図形微調整・20261205】旧図形仕様より優先。縦線も他の直線と同じ中字14。塗り丸と通常円は同じ初期直径。小型図形の透明選択領域は縦横5倍（470 CSS px四方相当）。選択済み図形のみ移動・拡大縮小し、別図形は図形を選択ボタンで選び直す。重複領域では実線・実図形への近さを優先する。既存答案は維持する。";const prev=withShapes.includes(latest)?withShapes:withShapes+"\n\n"+latest;const lineNote="【斜線・塗り丸改良20261205】斜線は4方向（↗↘↖↙）、線タイプ選択メニューで5度刻みの角度を指定して新規配置する。独立した直線角度スライダーは廃止。塗り丸は通常円の外径と一致するよう線幅の半分を半径に加える。既存図形は維持。";const prior=prev.includes(lineNote)?prev:prev+"\n\n"+lineNote;const rotationNote="【斜線回転・20261205】旧斜線仕様より優先。先頭の直線コマンドと5度刻み角度選択を廃止。斜線4方向は初期45度、選択後の2本指回転で各方向0〜90度の連続角度調整、ピンチ拡縮も維持。既存直線・斜線データは保持。選択メニューのイベント伝播を抑制し意図しない閉鎖を防ぐ。";const rot=prior.includes(rotationNote)?prior:prior+"\n\n"+rotationNote;const note='【回答欄操作改良20261205】移動モードは縦横スクロール、用紙倍率プルダウンを常設しピンチ拡縮対応。通常ペンはスライダー50%で中字14、100%で太字28。自由筆記線も選択・移動・拡縮可能（消しゴム跡除外）。複製は元の線幅を保持し直線は重ならない方向へずらす。基準図形ボタン再押下で解除。図形線幅スライダー撤去。既存答案を維持。';const mergedNote=rot.includes(note)?rot:rot+'\n\n'+note;const viewNote='【確定答案閲覧20261205】答案ロックは編集のみ禁止。大型答案を開くボタンまたは答案タップで閲覧し、縦横移動・用紙ピンチ拡縮・倍率プルダウン・PNG保存を許可。筆記・消去・図形編集・履歴操作は禁止。既存答案を維持。';return mergedNote.includes(viewNote)?mergedNote:mergedNote+'\n\n'+viewNote;}
+function applyOfficialHandover(value){const block="【全科目・全参考書共通／正式仕様20261205】\n本項は過去の回答用紙・問題追加・更新運用の記述と矛盾する場合に優先する。今後追加・修正する全科目・全参考書の全問題に適用する。\n・共通問題文と分類見出しには一点鎖線を引かない。番号付き小問と独立した回答項目（【f(2)】等）には、中字の一点鎖線を問題文の1行目の文字の高さ中央から右端ギリギリまで引く。複数行でも1行目の横から引く。\n・問題ごとに独立した回答スペースを設け、想定記述量に応じ縦幅を調整する。最小2%を含む全倍率で回答用紙の全範囲を有効活用し、横幅・縦幅をバランスよく配分する。拡大縮小時は問題文の折り返しと筆記・鎖線との相対位置を維持する。問題文の欠落・重複・重なり・切れを防ぐ。\n・数式の付番がある場合は…①、…②の形式に統一。例題は四角枠、演習は塗りつぶし・白抜き文字で、対応する例題と同じ学習項目に配置し答案・採点は独立させる。動く丸印と例題ラベルの高さは学習項目タイトル1行目の中央に合わせる。学習タイトルの文言は変更しない。\n・参考書画像の表示欄は不要。既存画像データは保持し、問題文・条件・数式・全小問を正確に登録する。判読不能・未登録の問題は番号を示して再送依頼し、参照指示や創作問題で代用しない。\n・既存ID・保存キー・進捗・手書き答案・採点履歴・メモ・チャットURLを維持する。\n・内容更新ごとにライブラリ正式マスター「☆ネコ飛鳥流大学受験マスター.html」を同名上書きし、引き継ぎメッセージ欄を更新し、関連ファイルを添付する。index.html修正時は最新版HTML、必要時のJSON、GitHubアップロード先 https://github.com/hamakkoreave211/University_Entrance_Exam/upload/main と最新起動リンク https://hamakkoreave211.github.io/University_Entrance_Exam/ （更新ごとにキャッシュ回避用バージョンを付与）を提示する。ブラウザ上の実機確認はユーザーが行う。公開リポジトリには個人の学習データを含めない。\n【正式仕様20261205・終了】";const old=String(value||"");const axisNote="【座標軸描画・20261205】2D・3D座標軸は中字（答案一点鎖線と同じ基準14）、新規タップ配置は従来の2倍。正方向矢印を保持し、軸名x・y・zを先端付近に配置。図形の拡大縮小に軸線・矢印・軸名を比例連動させる。既存答案は削除しない。";const merged=old.includes(block)?old:old.trim()+"\n\n"+block;const withAxis=merged.includes(axisNote)?merged:merged+"\n\n"+axisNote;const shapeNote="【図形描画・20261205】全図形の線は座標軸と同じ中字14を基準とする。直線系・座標軸の初期サイズは維持し、塗り丸・円・四角・三角は座標軸上で自然な小型サイズにする。小型図形は中心周辺に約94 CSS px四方の非表示選択領域を確保し、移動・ピンチ拡大縮小を可能にする。既存図形の座標・答案データは保持する。index.html修正ごとに引き継ぎ欄にも反映する。";const withShapes=withAxis.includes(shapeNote)?withAxis:withAxis+"\n\n"+shapeNote;const latest="【図形微調整・20261205】旧図形仕様より優先。縦線も他の直線と同じ中字14。塗り丸と通常円は同じ初期直径。小型図形の透明選択領域は縦横5倍（470 CSS px四方相当）。選択済み図形のみ移動・拡大縮小し、別図形は図形を選択ボタンで選び直す。重複領域では実線・実図形への近さを優先する。既存答案は維持する。";const prev=withShapes.includes(latest)?withShapes:withShapes+"\n\n"+latest;const lineNote="【斜線・塗り丸改良20261205】斜線は4方向（↗↘↖↙）、線タイプ選択メニューで5度刻みの角度を指定して新規配置する。独立した直線角度スライダーは廃止。塗り丸は通常円の外径と一致するよう線幅の半分を半径に加える。既存図形は維持。";const prior=prev.includes(lineNote)?prev:prev+"\n\n"+lineNote;const rotationNote="【斜線回転・20261205】旧斜線仕様より優先。先頭の直線コマンドと5度刻み角度選択を廃止。斜線4方向は初期45度、選択後の2本指回転で各方向0〜90度の連続角度調整、ピンチ拡縮も維持。既存直線・斜線データは保持。選択メニューのイベント伝播を抑制し意図しない閉鎖を防ぐ。";const rot=prior.includes(rotationNote)?prior:prior+"\n\n"+rotationNote;const note='【回答欄操作改良20261205】移動モードは縦横スクロール、用紙倍率プルダウンを常設しピンチ拡縮対応。通常ペンはスライダー50%で中字14、100%で太字28。自由筆記線も選択・移動・拡縮可能（消しゴム跡除外）。複製は元の線幅を保持し直線は重ならない方向へずらす。基準図形ボタン再押下で解除。図形線幅スライダー撤去。既存答案を維持。';const mergedNote=rot.includes(note)?rot:rot+'\n\n'+note;const viewNote='【確定答案閲覧20261205】答案ロックは編集のみ禁止。大型答案を開くボタンまたは答案タップで閲覧し、縦横移動・用紙ピンチ拡縮・倍率プルダウン・PNG保存を許可。筆記・消去・図形編集・履歴操作は禁止。既存答案を維持。';const finalNote=mergedNote.includes(viewNote)?mergedNote:mergedNote+'\n\n'+viewNote;const progressNote='【学習構成・採点OCR改良20261205】全科目共通で①学習項目、②説明＋実戦型ミニ演習（公式・重要ポイント含む）、③理解度・メモに統一。旧ミニ問題欄は撤廃し旧データは保持。学習済みは②演習完了と③理解済みの2条件のみ。採点OCRは点の文字を含む得点表記を複数領域で確認し、正解なのに得点と満点が異なる場合や候補不一致は手入力確認とする。旧仕様より優先。';const cleaned=finalNote.replaceAll('②手書き演習・④ミニ問題・⑤理解済みの3条件達成','②手書き演習・③理解済みの2条件達成');return cleaned.includes(progressNote)?cleaned:cleaned+'\n\n'+progressNote;}
 state.handover=applyOfficialHandover(state.handover);
 const order=Object.keys(SEED.subjects),handover='引き継ぎメッセージ';
 let active=order[0],opened=null,selected=null,editingId=null;
@@ -856,8 +849,8 @@ if(i>=0)return {sub,cat,items,i,item:items[i]}; for(let j=0;j<items.length;j++){
 
 const all=()=>Object.values(state.subjects).flatMap(s=>Object.values(s.categories).flat());
 
-// Excel総合台帳と同じ基準：②実践・④問題・⑤理解済みの３条件で完了。
-const completed=i=>!!(i.practiceDone&&i.quizDone&&i.mastery==='理解済み');
+// Excel総合台帳と同じ基準：②実践・③理解済みの２条件で完了。
+const completed=i=>!!(i.practiceDone&&i.mastery==='理解済み');
 
 function progress(items){let n=items.filter(completed).length;
 return {n,total:items.length,pct:items.length?Math.round(n*1000/items.length)/10:0}}
@@ -912,7 +905,7 @@ dot.className='dot'+(k==='done'?' done':k==='review'?' review':'')+(isSelected?'
 dot.style.setProperty('--inner-dot',k==='done'?'#169255':k==='review'?'#e5a52b':'#b7c0c7');
 dot.setAttribute('aria-label',(isSelected?'選択中（赤印）・':'')+(k==='done'?'学習済み':k==='review'?'要復習':'未学習／学習中'))});
 
- $('doneCount').textContent=all().filter(completed).length;
+ document.querySelectorAll('[data-lesson-step]').forEach(b=>{const r=find(b.dataset.lessonStep);if(r)b.classList.toggle('done',b.dataset.stepKind==='② 演習'?!!r.item.practiceDone:r.item.mastery==='理解済み')});$('doneCount').textContent=all().filter(completed).length;
 
  const note=document.getElementById('lessonCompleteInfo');
 if(note&&selected){const r=find(selected);
@@ -937,7 +930,7 @@ render();
 window.scrollTo({top:pos,behavior:'instant'})};
 tabs.append(b)}
  $('itemCount').textContent=all().length;
-$('doneCount').textContent=all().filter(completed).length;
+document.querySelectorAll('[data-lesson-step]').forEach(b=>{const r=find(b.dataset.lessonStep);if(r)b.classList.toggle('done',b.dataset.stepKind==='② 演習'?!!r.item.practiceDone:r.item.mastery==='理解済み')});$('doneCount').textContent=all().filter(completed).length;
 const app=$('app');
 app.replaceChildren();
 
@@ -1484,7 +1477,7 @@ const lessonTitle=el('h3');
 labeledTitle(lessonTitle,item,active);
 box.append(lessonTitle,el('div','muted',(item.source||'出典未設定')+'　'+(item.page||'')));
 if(classSubject(active)&&['C','D'].includes(classCode(item))){box.append(el('div','classification-note',classCode(item)==='C'?'C：参考用・優先学習対象外。赤線を引く代わりに、この台帳内で確認できるにゃ。':'D：採用優先度が低い参考記録。削除せず収録し、学習するかどうかは自由じゃ。'))}let steps=el('div','steps');
-for(const [name,done] of [['② 演習',item.practiceDone],['④ 問題',item.quizDone],['⑤ 理解',item.mastery==='理解済み']])steps.append(el('span',done?'done':'',name));
+for(const [name,done] of [['② 演習',item.practiceDone],['③ 理解',item.mastery==='理解済み']]){const badge=el('span',done?'done':'',name);badge.dataset.lessonStep=item.id;badge.dataset.stepKind=name;steps.append(badge);}
 box.append(steps);
 const finishedInfo=el('div','info','✓ この学習項目は学習済み！ 全体進捗に計上しているにゃ。');
 finishedInfo.id='lessonCompleteInfo';
@@ -2066,7 +2059,7 @@ const t=await wait(worker.recognize(crop(x,y,w,h)));
 check();
 return t.data.text.normalize('NFKC')};
 const norm=x=>x.normalize('NFKC').replace(/\s/g,'');
-const head=norm(await read(0,.045,.56,.11,'6'));
+const head=norm(await read(0,0,1,.17,'6'));
 const idLine=norm(await read(.025,.052,.54,.038,'7'));
 const header=gradeNorm(head+idLine);
 const expected=gradeNorm(gradeLabel(item));
@@ -2078,16 +2071,14 @@ if(number&&observed&&number[1]!==observed[1]){idMismatch=true;
 idStatus.textContent='問題番号が異なります。画像を確認してにゃ'}else if((expected&&source&&header.includes(expected)&&header.includes(source))||header.includes(legacy)){id.value=String(item.id);
 idStatus.textContent='対象問題：照合済み'}else{idStatus.textContent='問題名を完全照合できません。対象問題と画像を確認してにゃ'}const d=head.match(/(\d{4})[-/.年](\d{1,2})[-/.月](\d{1,2})/);
 if(d)date.value=d[1]+'-'+d[2].padStart(2,'0')+'-'+d[3].padStart(2,'0');
-const parseScore=t=>{const m=norm(t).match(/(?:^|[^0-9])(\d{1,4})[／/](\d{1,4})(?![0-9])/);
-return m&&+m[2]>0&&+m[1]<=+m[2]?m:null};
-let n=null;
-for(const region of [[.55,.045,.43,.07],[.20,.10,.60,.10],[.12,.07,.76,.18],[0,.04,1,.23]]){if(n)break;
-n=parseScore(await read(...region,'7','0123456789/'));
-if(!n&&region[0]!==.55)n=parseScore(await read(...region,'6','0123456789/'))}if(n){score.value=n[1];
-max.value=n[2]}let r=null;
-for(const region of [[.55,.11,.43,.045],[.20,.14,.60,.10],[0,.07,1,.20]]){if(r)break;
-const verdict=norm(await read(...region,'6'));
-r=verdict.match(/部分点|不正解|正解|採点保留/)}if(r)result.value=r[0];
+const parseScore=t=>{const m=norm(t).match(/(?:^|[^0-9])(\d{1,4})[／/](\d{1,4})点/);return m&&+m[2]>0&&+m[1]<=+m[2]?m:null};
+let r=null;
+for(const region of [[.20,.06,.60,.13],[0,.03,1,.23]]){if(r)break;const verdict=norm(await read(...region,'6'));r=verdict.match(/部分点|不正解|正解|採点保留/)}if(r)result.value=r[0];
+let n=null;const candidates=[];
+for(const region of [[.20,.035,.60,.12],[.12,.02,.76,.17],[0,0,1,.23]]){const t=await read(...region,'6');const m=parseScore(t);if(m)candidates.push(m);}
+const consistent=candidates.filter(m=>!r||r[0]!=='正解'||+m[1]===+m[2]);
+if(consistent.length&&consistent.every(m=>m[1]===consistent[0][1]&&m[2]===consistent[0][2]))n=consistent[0];
+score.value=n?n[1]:'';max.value=n?n[2]:'';
 const tail='';
 comment.value=tail.split(/\n/).map(line=>line.replace(/(?<=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])\s+(?=[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])/gu,'').replace(/^\s*[A-Za-z,.;|]+\s*$/,'').trim()).filter(Boolean).join('\n');
 tryAgain=(!date.value||score.value===''||max.value===''||!result.value)&&false;
@@ -2506,33 +2497,7 @@ if(r?.item.image&&r.item.answerLocked){setLock(true);
 status.textContent='保存済み答案を表示中。解き直すときは「もう一度解く」を押してにゃ。'}});
 
 
-if(item.hint){a=section('③ 公式・重要ポイント');
-a.append(el('p','',item.hint))}a=section('④ ミニ問題');
-if(item.quiz){a.append(el('p','',item.quiz));
-const inp=el('input');
-inp.placeholder='答えを入力';
-inp.style.cssText='width:100%;padding:10px;border-radius:9px;border:1px solid #cbd3d9';
-a.append(inp);
-const check=el('button','btn','答え合わせ'),result=el('p','muted','');
-check.onclick=()=>{const norm=x=>String(x||'').trim().replace(/\s+/g,'').toLowerCase();
-let ok=!!norm(item.quizAnswer)&&norm(inp.value)===norm(item.quizAnswer);
-result.textContent=ok?'正解にゃ(=^_^=)':'違うにゃ。正答：'+item.quizAnswer;
-result.style.color=ok?'#e00000':'#0865d9';
-const r=find(item.id);
-if(r){r.item.quizDone=!!r.item.quizDone || ok;
-save();
-refreshProgressDisplays()}};
-a.append(check,result)}else{a.append(el('p','muted','ミニ問題は未登録。学習項目の編集から追加できるにゃ。'));
-const ck=el('label','row'),checkbox=el('input');
-checkbox.type='checkbox';
-checkbox.checked=!!item.quizDone;
-checkbox.onchange=()=>{const r=find(item.id);
-if(r){r.item.quizDone=checkbox.checked;
-save();
-refreshProgressDisplays();
-}};
-ck.append(checkbox,el('span','','確認済みとして記録'));
-a.append(ck)}a=section('⑤ 理解度・メモ');
+if(item.hint){a.append(el('h4','','公式・重要ポイント'),el('p','',item.hint))}a=section('③ 理解度・メモ');
 const sel=el('select');
 for(const x of ['未学習','学習中','復習要','理解済み']){let op=el('option','',x);
 op.value=x;
@@ -2590,7 +2555,7 @@ const duplicate=Object.values(state.subjects[sub].categories).flat().find(it=>it
 if(duplicate){alert('同じ画像・出典・学習内容の登録が見つかったにゃ。新規追加せず、既存項目「'+duplicate.title+'」を編集して統合してにゃ。');
 return}
 const old=editingId?find(editingId):null;
-const item={id:old?.item.id||'exam-'+Date.now()+'-'+Math.random().toString(36).slice(2,6),title:o.title,level:o.level,source:o.source,sourceType:o.sourceType||'参考書',sourceImageIds:o.sourceImageIds||'',classification:o.classification||'',page:o.page,description:o.description,provenance:o.provenance||'',question:o.question,answer:o.answer,explanation:o.explanation,demoType:o.demoType||'none',quiz:o.quiz,quizAnswer:o.quizAnswer,hint:o.hint,mastery:old?.item.mastery||'未学習',practiceDone:old?.item.practiceDone||false,quizDone:old?.item.quizDone||false,note:old?.item.note||'',image:old?.item.image||'',editableStrokes:old?.item.editableStrokes,editableBase:old?.item.editableBase,judgment:null,answerHistory:old?.item.answerHistory||[],answerLocked:old?.item.answerLocked||false};
+const item={id:old?.item.id||'exam-'+Date.now()+'-'+Math.random().toString(36).slice(2,6),title:o.title,level:o.level,source:o.source,sourceType:o.sourceType||'参考書',sourceImageIds:o.sourceImageIds||'',classification:o.classification||'',page:o.page,description:o.description,provenance:o.provenance||'',question:o.question,answer:o.answer,explanation:o.explanation,demoType:o.demoType||'none',quiz:old?.item.quiz||'',quizAnswer:old?.item.quizAnswer||'',hint:o.hint,mastery:old?.item.mastery||'未学習',practiceDone:old?.item.practiceDone||false,quizDone:old?.item.quizDone||false,note:old?.item.note||'',image:old?.item.image||'',editableStrokes:old?.item.editableStrokes,editableBase:old?.item.editableBase,judgment:null,answerHistory:old?.item.answerHistory||[],answerLocked:old?.item.answerLocked||false};
 if(old)old.items.splice(old.i,1);
 state.subjects[sub].categories[cat].push(item);
 active=sub;
@@ -2887,7 +2852,7 @@ wrap.append(gradingReference());
  ['yellow','最重要ルール','このマスターは大学受験用の「育てる学習台帳」。6教科＋引き継ぎの7冊子。参考書・本人の整理ノート・ChatGPT編集整理ノートのすべてを対象にする。全教科で適切な動くデモを追加し、画像・学習内容の重複は除外。英語・化学は参考書・整理ノート由来の項目をA〜Dで分類し、C・Dを含め全件を収録する。タイトル先頭に分類マークを付ける。赤線に関する詳細指示は引き継ぎ本文の【重要】を参照。'],
  ['red','参考書・本人ノート・ChatGPT編集ノートの取り込み指示',directive],
  ['red','手書き演習・外部採点の仕様','実戦型ミニ演習は手書き → 答案確定でロック → ブラウザ版外部採点係チャットへ採点依頼一体型PNGを貼り付ける。答案の自動添付や採点結果の自動取得は行わない。解答履歴書は保存後に閲覧・コピーのみ。やり直しが可能。画面全体の正誤演出は使わない。添削画像では習字ペン風の赤丸を回答中心に対称に重ね、青レ点を誤答の先頭文字の左上に少し被せる。緑の中太習字ペン風△は底辺右端が少し上がるよう反時計回り約8度傾け、波線を△の底辺中央から開始し、底辺右半分と重ね、接合部の線幅・高さを揃えて段差や隙間なく面一にする。3記号は筆圧による太細と入り・払いを表現する。緑波線はややギザギザの角マジック風で、文字の下に間隔を空け、文字に重ねない。採点文字は中程度の太さの手書き風フォントとする。'],
- ['yellow','Excel総合台帳式の進捗・丸印表示','【Excel総合台帳と同じ進捗・状態マーク】全教科・科目・カテゴリで学習済み数／総項目数／残数／進捗率を表示する。学習済み＝②手書き演習・④ミニ問題・⑤理解済みの3条件達成。学習項目丸印は緑＝学習済み、オレンジ＝要復習、灰色＝未学習／学習中。選択中は赤く塗りつぶした丸印で明示する。進捗率は項目追加・削除・理解度・演習状態の変更で再計算する。既存データは保護する。'],
+ ['yellow','Excel総合台帳式の進捗・丸印表示','【Excel総合台帳と同じ進捗・状態マーク】全教科・科目・カテゴリで学習済み数／総項目数／残数／進捗率を表示する。学習済み＝②手書き演習・③理解済みの2条件達成。学習項目丸印は緑＝学習済み、オレンジ＝要復習、灰色＝未学習／学習中。選択中は赤く塗りつぶした丸印で明示する。進捗率は項目追加・削除・理解度・演習状態の変更で再計算する。既存データは保護する。'],
   ['dark','保存・統合取り込みに関する厳守事項','ページ上部の統合ファイル読み込み（全データ入りHTML／JSONまたは参考書追加用JSON）を使い、新規学習項目を追加し、同一IDの教材内容を更新する。既存の進捗・答案・採点履歴は保護する。Office総合台帳・総合設計台帳は変更しない。']
  ];
 
@@ -2906,7 +2871,7 @@ wrap.append(c)}
 
  if(!state.handover.includes('A〜D全件収録・タイトル表示'))state.handover+='\n\n【英語・化学／A〜D全件収録・タイトル表示】全項目をA/B/C/Dに分類して収録し、タイトル前に分類マークを表示。C・Dを除外せず収録する。';
 
-  if(!state.handover.includes('【Excel総合台帳と同じ進捗・状態マーク】'))state.handover+='\n\n'+'【Excel総合台帳と同じ進捗・状態マーク】全教科・科目・カテゴリで学習済み数／総項目数／残数／進捗率を表示する。学習済み＝②手書き演習・④ミニ問題・⑤理解済みの3条件達成。学習項目丸印は緑＝学習済み、オレンジ＝要復習、灰色＝未学習／学習中。選択中は赤く塗りつぶした丸印で明示する。進捗率は項目追加・削除・理解度・演習状態の変更で再計算する。既存データは保護する。';
+  if(!state.handover.includes('【Excel総合台帳と同じ進捗・状態マーク】'))state.handover+='\n\n'+'【Excel総合台帳と同じ進捗・状態マーク】全教科・科目・カテゴリで学習済み数／総項目数／残数／進捗率を表示する。学習済み＝②手書き演習・③理解済みの2条件達成。学習項目丸印は緑＝学習済み、オレンジ＝要復習、灰色＝未学習／学習中。選択中は赤く塗りつぶした丸印で明示する。進捗率は項目追加・削除・理解度・演習状態の変更で再計算する。既存データは保護する。';
 
 
  const libraryFileName='☆ネコ飛鳥流大学受験マスター.html';
