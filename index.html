@@ -417,7 +417,7 @@ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color])
 .answer-workspace.expanded .sketch-shell{width:100%;box-sizing:border-box;min-width:0;touch-action:none!important;overflow:auto!important}.answer-workspace.expanded .sketch{touch-action:none!important;pointer-events:none}.answer-workspace.expanded .paper-inner{pointer-events:none;position:relative}.answer-workspace.expanded .sketch-shell{position:relative;pointer-events:auto}.answer-workspace.expanded .paper-zoom-control{display:none!important}.answer-workspace.expanded.paper-maximized .answer-scrollbar{flex-wrap:nowrap}.answer-workspace.expanded.paper-maximized .answer-scrollbar .btn{flex:1;white-space:normal}.answer-workspace.expanded.paper-maximized .answer-scrollbar .btn:nth-child(2){display:none}
 </style></head
 ><body
-><main class="wrap"><header class="hero"><div class="eyebrow">NEKO ASUKA · UNIVERSITY ENTRANCE EXAM MASTER</div
+><main class="wrap"><header class="hero"><div class="eyebrow">NEKO ASUKA · UNIVERSITY ENTRANCE EXAM MASTER · v20261205-P4</div
 ><h1
 >ネコ飛鳥流大学受験マスター 🎓</h1
 ><p
@@ -1475,7 +1475,7 @@ const prompts=multi?lines:[];
 const rows=prompts.map((t,i)=>{const heading=headingRE.test(t),next=prompts[i+1]||'';const group=heading&&(subRE.test(next)||/^【[①②③④⑤⑥⑦⑧⑨⑩]/.test(t)||/^\[[0-9]+\]/.test(t)||(/^【/.test(t)&&!!next&&!headingRE.test(next)));const sub=subRE.test(t)||(/^【.*】$/.test(t)&&!group);return {t,sub,group,weight:group?0.22:/グラフ|証明|確かめ/.test(t)?1.65:1};});
 const oldPaper=!!(item.editableStrokes?.length||item.editableBase||item.image&&!Array.isArray(item.editableStrokes));
 const paperH=oldPaper?(item.paperHeight||5546):Math.min(24000,Math.max(5546,Math.ceil(rows.reduce((n,r)=>n+r.weight,0)*1450)));
-function drawPrintedQuestions(c){if(!rows.length)return;c.save();c.fillStyle='#202020';c.font='100px sans-serif';c.textBaseline='top';const left=100,right=cv.width-45,lh=132;const layouts=rows.map(r=>{let lines=[],line='';for(const ch of r.t){if(c.measureText(line+ch).width>right-left-(r.sub?420:0)&&line){lines.push(line);line='';}line+=ch;}if(line)lines.push(line);return {...r,lines,h:lines.length*lh+65};});const used=layouts.reduce((n,r)=>n+r.h,0);const total=layouts.reduce((n,r)=>n+(r.group?0:r.weight),0)||1;const spare=Math.max(0,paperH-180-used);let y=90;for(const r of layouts){for(let i=0;i<r.lines.length;i++)c.fillText(r.lines[i],left,y+i*lh);if(r.sub){const first=r.lines[0];const end=left+c.measureText(first).width+35;const mid=y+50;c.beginPath();c.setLineDash([75,24,12,24]);c.strokeStyle='#303030';c.lineWidth=14;c.moveTo(end,mid);c.lineTo(right,mid);c.stroke();c.setLineDash([]);}y+=r.h+(r.group?0:spare*r.weight/total);}c.restore();}
+function drawPrintedQuestions(c){if(!rows.length)return;c.save();c.fillStyle='#202020';c.font='100px sans-serif';c.textBaseline='top';const left=100,right=3920-45,lh=132;const layouts=rows.map(r=>{let lines=[],line='';for(const ch of r.t){if(c.measureText(line+ch).width>right-left-(r.sub?420:0)&&line){lines.push(line);line='';}line+=ch;}if(line)lines.push(line);return {...r,lines,h:lines.length*lh+65};});const used=layouts.reduce((n,r)=>n+r.h,0);const total=layouts.reduce((n,r)=>n+(r.group?0:r.weight),0)||1;const spare=Math.max(0,paperH-180-used);let y=90;for(const r of layouts){for(let i=0;i<r.lines.length;i++)c.fillText(r.lines[i],left,y+i*lh);if(r.sub){const first=r.lines[0];const end=left+c.measureText(first).width+35;const mid=y+50;c.beginPath();c.setLineDash([75,24,12,24]);c.strokeStyle='#303030';c.lineWidth=14;c.moveTo(end,mid);c.lineTo(right,mid);c.stroke();c.setLineDash([]);}y+=r.h+(r.group?0:spare*r.weight/total);}c.restore();}
 strokes=[];
 drawing=false;
 locked=false;
@@ -2183,7 +2183,7 @@ saveDrawing()};
 shape.onchange=()=>{if(locked)return;selectShape(null);
 if(shape.value!=='free'&&!writingMode){writingMode=true;
 updateMode()}};
-function hitShape(p){const W=cv.width,H=cv.height,r=cv.getBoundingClientRect(),px=p.x*W,py=p.y*H,tol=14*W/r.width;
+function hitShape(p){const W=3920,H=paperH,r=cv.getBoundingClientRect(),px=p.x*W,py=p.y*H,tol=14*W/r.width;
 let best=null,score=Infinity;
 function seg(x,y,X,Y){const dx=X-x,dy=Y-y,k=Math.max(0,Math.min(1,((px-x)*dx+(py-y)*dy)/(dx*dx+dy*dy||1)));
 return Math.hypot(px-x-k*dx,py-y-k*dy)}for(const st of [...strokes].reverse()){if(st.eraser||!st.points.length)continue;
@@ -2198,7 +2198,7 @@ dist=st.shape==='dot'?Math.max(0,q-rad):Math.abs(q-rad)}const small=['dot','circ
 best=st}}return best}function startGesture(){const ps=[...fingers.values()];
 if(!selectedShape||selectedShape.fixed||!ps.length){gesture=null;
 return}const a=ps[0],b=ps[1]||a;
-if(isAxis(selectedShape)&&!selectedShape.axisBaseSpan){const a=selectedShape.points[0],b=selectedShape.points.at(-1);selectedShape.axisBaseSpan=Math.hypot((b.x-a.x)*cv.width,(b.y-a.y)*cv.height)||1;}
+if(isAxis(selectedShape)&&!selectedShape.axisBaseSpan){const a=selectedShape.points[0],b=selectedShape.points.at(-1);selectedShape.axisBaseSpan=Math.hypot((b.x-a.x)*3920,(b.y-a.y)*paperH)||1;}
 gesture={points:selectedShape.points.map(p=>({...p})),center:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},dist:Math.hypot((a.x-b.x)*3920,(a.y-b.y)*paperH),count:ps.length,angle:Math.atan2((b.y-a.y)*paperH,(b.x-a.x)*3920)}}function moveGesture(){if(!gesture||!selectedShape||selectedShape.fixed)return;
 const ps=[...fingers.values()],a=ps[0],b=ps[1]||a;
 if(!a)return;
@@ -2266,26 +2266,26 @@ r.item.canvasFormat='large-a4-v3';r.item.paperHeight=paperH;
 r.item.editableStrokes=JSON.parse(JSON.stringify(strokes));
 r.item.editableBase=baseImage?.src||'';
 save()}};
-const getRect=()=>{if(!workspace.classList.contains('expanded'))return cv.getBoundingClientRect();const r=shell.getBoundingClientRect(),w=parseFloat(cv.style.width)||cv.offsetWidth,h=parseFloat(cv.style.height)||cv.offsetHeight;return {left:r.left+shell.clientLeft+paperInner.offsetLeft+cv.offsetLeft-shell.scrollLeft,top:r.top+shell.clientTop+paperInner.offsetTop+cv.offsetTop-shell.scrollTop,width:w,height:h};};
+const getRect=()=>cv.getBoundingClientRect();
 const point=e=>{const r=getRect();
 return {x:(e.clientX-r.left)/r.width,y:(e.clientY-r.top)/r.height}};
-const resize=()=>{cv.width=3920;
-cv.height=paperH;
+const resize=()=>{const k=Math.min(1,4096/paperH,Math.sqrt(8000000/(3920*paperH)));cv.width=Math.max(1,Math.floor(3920*k));
+cv.height=Math.max(1,Math.floor(paperH*k));
 paint()};
 const inkLayer=document.createElement('canvas');
 const paint=()=>{if(inkLayer.width!==cv.width||inkLayer.height!==cv.height){inkLayer.width=cv.width;
 inkLayer.height=cv.height;
-}else inkLayer.getContext('2d').clearRect(0,0,inkLayer.width,inkLayer.height);
-ctx=inkLayer.getContext('2d');
+}else {const c=inkLayer.getContext('2d');c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,inkLayer.width,inkLayer.height);}
+ctx=inkLayer.getContext('2d');ctx.setTransform(cv.width/3920,0,0,cv.height/paperH,0,0);
 ctx.globalAlpha=1;
-if(baseImage){const scale=Math.min(1,cv.width/baseImage.width,cv.height/baseImage.height);
+if(baseImage){const scale=Math.min(3920/baseImage.width,paperH/baseImage.height);
 ctx.drawImage(baseImage,0,0,baseImage.width*scale,baseImage.height*scale)}for(const st of [...strokes.filter(st=>!isShape(st)),...strokes.filter(isShape)]){if(!st.points.length)continue;
-if(isShape(st)&&ctx.canvas===inkLayer){ctx=cv.getContext('2d');
+if(isShape(st)&&ctx.canvas===inkLayer){ctx=cv.getContext('2d');ctx.setTransform(cv.width/3920,0,0,cv.height/paperH,0,0);
 ctx.globalCompositeOperation='source-over';
 ctx.globalAlpha=1;
 ctx.fillStyle='#fff';
-ctx.fillRect(0,0,cv.width,cv.height);
-if(!baseImage)drawPrintedQuestions(ctx);ctx.drawImage(inkLayer,0,0)}ctx.globalCompositeOperation=st.eraser?'destination-out':'source-over';
+ctx.fillRect(0,0,3920,paperH);
+if(!baseImage)drawPrintedQuestions(ctx);ctx.drawImage(inkLayer,0,0,3920,paperH)}ctx.globalCompositeOperation=st.eraser?'destination-out':'source-over';
 ctx.globalAlpha=st.alpha||1;
 ctx.strokeStyle=isAxis(st)?'#000000':st.color;
 ctx.fillStyle=isAxis(st)?'#000000':st.color;
@@ -2295,9 +2295,9 @@ ctx.fillStyle='#fff'}ctx.lineCap='round';
 ctx.lineJoin='round';
 ctx.lineWidth=isShape(st)?14:st.width;
 ctx.beginPath();
-st.points.forEach((p,i)=>{let x=p.x*cv.width,y=p.y*cv.height;
+st.points.forEach((p,i)=>{let x=p.x*3920,y=p.y*paperH;
 i?ctx.lineTo(x,y):ctx.moveTo(x,y)});
-if(st.shape&&st.shape!=='free'){const a=st.points[0],b=st.points[st.points.length-1],x=a.x*cv.width,y=a.y*cv.height,X=b.x*cv.width,Y=b.y*cv.height,w=X-x,h=Y-y;
+if(st.shape&&st.shape!=='free'){const a=st.points[0],b=st.points[st.points.length-1],x=a.x*3920,y=a.y*paperH,X=b.x*3920,Y=b.y*paperH,w=X-x,h=Y-y;
 ctx.beginPath();
 const line=(a,b,c,d)=>{ctx.moveTo(a,b);
 ctx.lineTo(c,d)};
@@ -2322,13 +2322,13 @@ const f=(st.axisFont||100)*axisScale;ctx.font=`italic ${f}px sans-serif`;ctx.tex
 ctx.fillText('x',r+f*.16,cy+f*.85);
 ctx.fillText(st.shape==='axes3'?'z':'y',cx-f*.8,t-f*.18);
 if(st.shape==='axes3')ctx.fillText('y',cx-(r-l)*.4-f*.85,cy+(d-t)*.4+f*.8);
-ctx.fillText('O',cx+f*.18,cy+f*.9)}if(st.shape!=='dot')ctx.stroke()}else if(st.points.length===1){ctx.arc(st.points[0].x*cv.width,st.points[0].y*cv.height,ctx.lineWidth/2,0,Math.PI*2);
-ctx.fill()}else ctx.stroke()}if(ctx.canvas===inkLayer){ctx=cv.getContext('2d');
+ctx.fillText('O',cx+f*.18,cy+f*.9)}if(st.shape!=='dot')ctx.stroke()}else if(st.points.length===1){ctx.arc(st.points[0].x*3920,st.points[0].y*paperH,ctx.lineWidth/2,0,Math.PI*2);
+ctx.fill()}else ctx.stroke()}if(ctx.canvas===inkLayer){ctx=cv.getContext('2d');ctx.setTransform(cv.width/3920,0,0,cv.height/paperH,0,0);
 ctx.globalCompositeOperation='source-over';
 ctx.globalAlpha=1;
 ctx.fillStyle='#fff';
-ctx.fillRect(0,0,cv.width,cv.height);
-if(!baseImage)drawPrintedQuestions(ctx);ctx.drawImage(inkLayer,0,0)}ctx.globalAlpha=1;
+ctx.fillRect(0,0,3920,paperH);
+if(!baseImage)drawPrintedQuestions(ctx);ctx.drawImage(inkLayer,0,0,3920,paperH)}ctx.globalAlpha=1;
 ctx.globalCompositeOperation='source-over'};
 
 function updateMode(){cv.classList.toggle('writing',writingMode);
