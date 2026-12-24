@@ -1,0 +1,9 @@
+.gradle/
+app/build/
+app/src/main/assets/index.html
+app/src/main/assets/icon-192.png
+app/src/main/assets/icon-512.png
+app/src/main/assets/manifest.webmanifest
+app/src/main/res/drawable-nodpi/exam_icon.png
+*.jks
+*.keystore
