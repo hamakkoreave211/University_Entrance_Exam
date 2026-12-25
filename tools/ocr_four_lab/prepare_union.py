@@ -10,7 +10,8 @@ for i,k in enumerate(('det','rec')):
  src=small/arch/k/'inference.ort';assert sha(src)==H[arch][i];shutil.copyfile(src,union/f'small-{k}.ort')
  src=tiny/arch/f'{k}.ort';assert sha(src)==m['models'][arch][k]['ort_sha256'];shutil.copyfile(src,union/f'tiny-{k}.ort')
 cfg=union/'required_operators_and_types.config'
-subprocess.run([sys.executable,'-m','onnxruntime.tools.create_reduced_build_config','--format','ORT','--enable_type_reduction',str(union),str(cfg)],check=True)
+from onnxruntime.tools.ort_format_model import create_config_from_models
+create_config_from_models(sorted(union.glob('*.ort')),cfg,True)
 same=canon(cfg)==canon(small/arch/'required_operators_and_types.config')
 (union/'reuse-baseline.txt').write_text('yes' if same else 'no')
 print('Exact union config match:',same)
