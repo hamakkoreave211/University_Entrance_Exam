@@ -1,7 +1,7 @@
-name: University combined reduced runtime + bit-exact exponent storage
+name: University integrated reachable-only JNI + exact models
 on:
   push:
-    branches: [university-ocr-combined-lab]
+    branches: [university-ocr-final-reachable-lab]
   workflow_dispatch:
 permissions:
   contents: read
@@ -28,7 +28,7 @@ jobs:
           gradle-version: '8.9'
       - uses: android-actions/setup-android@v3
         with:
-          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018'
           log-accepted-android-sdk-licenses: 'false'
       - run: python -m pip install onnx==1.17.0 onnxruntime==1.21.1 numpy websocket-client==1.8.0
       - uses: actions/download-artifact@v4
@@ -52,11 +52,11 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 51715962588
-          name: cv-jni-${{ matrix.abi }}-library
+          run-id: 51717281399
+          name: reachable-${{ matrix.abi }}-native
           path: ${{ runner.temp }}/cv-jni
       - run: |
-          # Match the previously built C++ runtime, replace OpenCV only.
+          # Match the previous C++ runtime, using only the proven reachable JNI bindings.
           test -s "$RUNNER_TEMP/cv-jni/libopencv_java4.so"
           cp "$RUNNER_TEMP/cv-jni/libopencv_java4.so" "$RUNNER_TEMP/natives/cv/libopencv_java4.so"
           python tools/prepare_exam_assets.py
@@ -84,6 +84,17 @@ jobs:
           cp "$apk" "$RUNNER_TEMP/candidate.apk"
           python tools/combined_lab.py inspect "$RUNNER_TEMP/candidate.apk" "${{ matrix.abi }}" combined-size.json
           "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 -v 4 "$RUNNER_TEMP/candidate.apk" > combined-alignment.txt
+      - name: Verify every final DEX OpenCV JNI binding against packaged library
+        run: |
+          python - <<'PY'
+          import pathlib, zipfile, os
+          abi='${{ matrix.abi }}'
+          root=pathlib.Path(os.environ['RUNNER_TEMP'])
+          with zipfile.ZipFile(root/'candidate.apk') as z:
+              (root/'packaged-opencv.so').write_bytes(z.read(f'lib/{abi}/libopencv_java4.so'))
+          PY
+          nm="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+          python tools/dex_jni.py "$RUNNER_TEMP/candidate.apk" "$RUNNER_TEMP/packaged-opencv.so" final-exports --nm "$nm" --strict
       - name: Enable KVM
         if: matrix.abi == 'x86_64'
         run: |
@@ -103,10 +114,11 @@ jobs:
             python tests/combined-regression.py run "$RUNNER_TEMP/baseline.apk" baseline-ocr.json
             python tests/combined-regression.py run "$RUNNER_TEMP/candidate.apk" candidate-ocr.json
             python tests/combined-regression.py compare baseline-ocr.json candidate-ocr.json combined-regression.json
+            python tests/upgrade-storage.py "$RUNNER_TEMP/baseline.apk" "$RUNNER_TEMP/candidate.apk" upgrade-storage.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: combined-${{ matrix.abi }}-verification
+          name: final-reachable-${{ matrix.abi }}-verification
           path: |
             combined-size.json
             combined-alignment.txt
@@ -114,12 +126,14 @@ jobs:
             baseline-ocr.json
             candidate-ocr.json
             combined-regression.json
-          retention-days: 2
+            final-exports/dex-jni.json
+            upgrade-storage.json
+          retention-days: 7
           if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         if: success()
         with:
-          name: combined-${{ matrix.abi }}-experimental-apk
+          name: final-reachable-${{ matrix.abi }}-experimental-apk
           path: ${{ runner.temp }}/candidate.apk
-          retention-days: 2
+          retention-days: 7
           if-no-files-found: error
