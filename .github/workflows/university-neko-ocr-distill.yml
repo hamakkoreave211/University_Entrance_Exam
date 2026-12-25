@@ -1,0 +1,44 @@
+name: Neko OCR teacher student prototype
+on:
+  push:
+    branches: [university-neko-ocr-distill-lab]
+    paths: ['.github/workflows/university-neko-ocr-distill.yml','tools/neko_ocr_lab/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  distill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51715090594
+          name: runtime-models
+          path: ${{ runner.temp }}/teacher
+      - name: Install open-source CPU training and synthetic font dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk fonts-dejavu-core fonts-dejavu-extra
+          python -m pip install numpy==1.26.4 onnxruntime==1.21.1 scipy==1.15.2 pillow==11.1.0 fonttools==4.55.3 PyYAML==6.0.2
+          python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+      - name: Distill the exact small teacher into independent compact recognition and detection networks
+        env:
+          OMP_NUM_THREADS: '3'
+          MKL_NUM_THREADS: '3'
+          OPENBLAS_NUM_THREADS: '3'
+        run: |
+          python tools/neko_ocr_lab/train.py "$RUNNER_TEMP/teacher/arm" results --lines 768 --rec-steps 240 --det-steps 160 --batch 8
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: neko-ocr-student-prototype-results
+          path: results
+          retention-days: 7
+          if-no-files-found: warn
