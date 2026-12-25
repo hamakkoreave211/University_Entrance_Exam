@@ -1,9 +1,9 @@
 """Original educational sentences and repeated, position-supervised wide-alphabet glyphs."""
-import random,unicodedata
+import random,unicodedata,math
 from pathlib import Path
 import numpy as np
 from PIL import Image,ImageDraw,ImageFilter
-from synthetic import TRAIN_FONTS,TEST_FONTS,FALLBACK,cmap,font,supported_text
+from synthetic import TRAIN_FONTS,TEST_FONTS,FALLBACK,cmap,font,supported_text,draw_line,rec_tensor
 JP=('頂点','直交座標','接線','焦点','漸近線','十分条件','背理法','帰納法','斜面','摩擦係数','弾性衝突','重心','静電誘導','等電位面','干渉縞','偏光','屈折率','飽和蒸気圧','溶解度積','滴定','電離平衡','酸化還元','有機化合物','極座標','相似','合同','余弦定理','部分積分','特性方程式','二項分布','標準偏差','独立試行','偏角','複素平面','有理数','無理数','剛体','振動数','共鳴','仕事率','磁束','起電力','半減期','触媒','結晶格子','沈殿','質量保存','濃度','運動方程式','素数')
 ACT=('に着目し、途中式を示せ。','から導かれる関係を説明せよ。','を仮定すると矛盾が生じる。','の変化を図に描き、理由を述べよ。','を用い、最大値と最小値を求めよ。','の条件が必要であることを証明せよ。','の向きと大きさを答えなさい。','が一定となる場合を考察せよ。','について、正しい選択肢を選べ。','の定義を確認し、式を変形せよ。')
 EN_A=('A small change in','The relationship between','Under the given conditions,','When the experiment is repeated,','The graph illustrates','Suppose the initial value of','An alternative approach to','The observations indicate that','Without additional information,','The resulting expression for','In contrast to the previous case,','The following statement about')
@@ -52,3 +52,18 @@ class GlyphDeck:
    if self.r.random()<.33:im=im.filter(ImageFilter.GaussianBlur(self.r.uniform(.1,.6)))
    images.append((np.asarray(im,np.float32).transpose(2,0,1)/127.5-1));targets.append(ids);positions.append(pos)
   return np.stack(images),np.asarray(targets),np.asarray(positions)
+
+def ctc_frames(target):
+ # Consecutive identical labels require an intervening blank.
+ return len(target)+sum(a==b for a,b in zip(target,target[1:]))
+def render_safe(text,group,seed,held=False):
+ # Preserve natural aspect ratio and ensure CTC can represent the full text.
+ # Widths vary by line, so there is no fixed 960px cap for long English.
+ im=draw_line(text,random.Random(seed),held)
+ natural=math.ceil(im.width*48/im.height)
+ required=ctc_frames(text)
+ width=32*math.ceil(max(320,natural,8*(required+8))/32)
+ assert width<=2048,(group,len(text),natural,width)
+ x,n=rec_tensor(im,width)
+ assert width//8>=required and n>=natural-1
+ return (text,group,x if held else x.astype('f2'),n)
