@@ -1,5 +1,6 @@
 """Compare exact original ORT and every ordinary APK asset/native entry."""
 import sys,zipfile,json,hashlib,pathlib
+sys.path.insert(0,str(pathlib.Path(__file__).resolve().parents[1]))
 from float_entropy import restore
 from float_entropy import restore as old_restore
 
