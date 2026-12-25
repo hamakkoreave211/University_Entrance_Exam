@@ -1,0 +1,142 @@
+name: University exact sequential model and lean buffer diagnostic
+on:
+  push:
+    branches: [university-exact-lean-runtime-lab]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018'
+          log-accepted-android-sdk-licenses: 'false'
+      - run: |
+          python -m pip install onnx==1.17.0 onnxruntime==1.21.1 numpy==1.26.4 websocket-client==1.8.0
+          python -c "import ctypes.util; assert ctypes.util.find_library('deflate')" || sudo apt-get install -y libdeflate0
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51715090594
+          name: runtime-models
+          path: ${{ runner.temp }}/ocr-models
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51737517099
+          name: cv-size-${{ matrix.abi }}-unsigned-diagnostic
+          path: ${{ runner.temp }}/baseline
+      - name: Use byte-identical audited native libraries
+        run: |
+          export ABI='${{ matrix.abi }}'
+          python - <<'PY'
+          import os,pathlib,zipfile
+          root=pathlib.Path(os.environ['RUNNER_TEMP']);abi=os.environ['ABI']
+          with zipfile.ZipFile(root/'baseline/candidate.apk') as z:
+              for label,names in [('ort',['libonnxruntime.so','libonnxruntime4j_jni.so']),('cv',['libopencv_java4.so','libc++_shared.so'])]:
+                  dest=root/'natives'/label;dest.mkdir(parents=True,exist_ok=True)
+                  for name in names:(dest/name).write_bytes(z.read(f'lib/{abi}/{name}'))
+          PY
+      - name: Compile exact model and fast group decoder
+        run: |
+          python tools/prepare_exam_assets.py
+          node tests/test_native_bridge.cjs
+          node tests/test_study_ocr.cjs app/src/main/assets/study-ocr.js
+          java tools/lean_runtime/TestBuffer.java
+          cp tools/lean_runtime/combined_lab.py tools/combined_lab.py
+          python tools/combined_lab.py prepare
+          python tools/prepare_ppocr.py
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('app/proguard-rules.pro');s=p.read_text()
+          old='-keep class org.opencv.** { *; }'
+          assert s.count(old)==1
+          new="""-keep,allowshrinking class org.opencv.** { *; }
+          -keep class org.opencv.core.CvException { *; }
+          -keepclassmembers class org.opencv.core.Mat {
+            long nativeObj;
+            <init>(long);
+          }"""
+          p.write_text(s.replace(old,new))
+          PY
+          python tools/lean_runtime/shrink_rules.py
+          modelarch=arm
+          if [[ "${{ matrix.abi }}" == x86_64 ]]; then modelarch=amd64; fi
+          python tools/combined_lab.py patch "${{ matrix.abi }}" "$RUNNER_TEMP/ocr-models/$modelarch" "$RUNNER_TEMP/natives"
+          if [[ "${{ matrix.abi }}" == x86_64 ]]; then
+            gradle --no-daemon -PocrEmulatorTest :app:assembleDebug
+            apk=app/build/outputs/apk/debug/app-debug.apk
+          else
+            gradle --no-daemon -PexamAbi="${{ matrix.abi }}" :app:assembleRelease
+            apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          fi
+          python tools/combined_lab.py inspect "$apk" "${{ matrix.abi }}" combined-size.json
+          python tools/deflate_native/repack_deflate.py "$apk" "$RUNNER_TEMP/candidate.apk" deflate-result.json
+          python tools/lean_runtime/compare_assets.py "$RUNNER_TEMP/baseline/candidate.apk" "$RUNNER_TEMP/candidate.apk" assets.json
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 -v 4 "$RUNNER_TEMP/candidate.apk" > alignment.txt
+          python tools/dex_jni.py "$RUNNER_TEMP/candidate.apk" "$RUNNER_TEMP/natives/cv/libopencv_java4.so" final-exports --nm "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" --strict
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lean-runtime-${{ matrix.abi }}-unsigned-diagnostic
+          path: ${{ runner.temp }}/candidate.apk
+          retention-days: 7
+      - name: Sign disposable emulator key
+        if: matrix.abi == 'x86_64'
+        run: bash tools/static_native/sign-test-pair.sh "$RUNNER_TEMP/baseline/candidate.apk" "$RUNNER_TEMP/base-signed.apk" "$RUNNER_TEMP/candidate.apk" "$RUNNER_TEMP/candidate-signed.apk"
+      - name: Enable KVM
+        if: matrix.abi == 'x86_64'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Real Android OCR comparison and controlled storage test
+        if: matrix.abi == 'x86_64'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
+          script: |
+            python tools/lean_runtime/memory_regression.py "$RUNNER_TEMP/base-signed.apk" "$RUNNER_TEMP/candidate-signed.apk" memory-regression.json || { python tools/lean_runtime/boot_diagnostics.py diagnostics; exit 1; }
+            python tools/storage_control/upgrade-storage-controlled.py "$RUNNER_TEMP/base-signed.apk" "$RUNNER_TEMP/candidate-signed.apk" storage.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lean-runtime-${{ matrix.abi }}-verification
+          path: |
+            combined-size.json
+            combined-model-manifest.json
+            deflate-result.json
+            assets.json
+            alignment.txt
+            final-exports/dex-jni.json
+            baseline1.json
+            baseline2.json
+            candidate1.json
+            candidate2.json
+            memory-regression.json
+            storage.json
+            diagnostics/
+          retention-days: 7
+          if-no-files-found: warn
