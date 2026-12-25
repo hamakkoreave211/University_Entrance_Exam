@@ -1,8 +1,8 @@
-name: University Entrance Exam Android v1.0.1
+name: University Entrance Exam Android v1.0.2
 on:
   workflow_dispatch:
   push:
-    branches: [university-android-v101]
+    branches: [university-android-v101-emulator]
 permissions:
   contents: read
 jobs:
@@ -37,18 +37,18 @@ jobs:
           sha256sum "$apk" > apk-sha256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: university-v1.0.1-inspection
+          name: university-v1.0.2-inspection
           path: |
             apk-badging.txt
             apk-sha256.txt
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: university-v1.0.1-unsigned
+          name: university-v1.0.2-unsigned
           path: app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: university-v1.0.1-offline-apksigner
+          name: university-v1.0.2-offline-apksigner
           path: ${{ env.ANDROID_HOME }}/build-tools/35.0.0/lib/apksigner.jar
           if-no-files-found: error

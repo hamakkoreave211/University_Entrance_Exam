@@ -40,6 +40,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: university-v101-emulator-test-results
+          name: university-v102-emulator-test-results
           path: app/build/outputs/androidTest-results/connected/
           if-no-files-found: warn
