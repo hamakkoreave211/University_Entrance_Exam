@@ -3,10 +3,23 @@
   const port = window.StudyOcrPort;
   if (!port || typeof port.postMessage !== 'function') return;
   let sequence=0;
+  let transportPromise, handleCapability;
+  // Old packages or WebViews still receive the original string protocol.
+  function supportsBinary() {
+    if (!transportPromise) transportPromise=new Promise(resolve=>{
+      let timer;
+      const finish=value=>{clearTimeout(timer);handleCapability=null;resolve(value);};
+      handleCapability=value=>finish(value==='binary-v1');
+      timer=setTimeout(()=>finish(false),350);
+      try { port.postMessage('ocr-transport-v1'); } catch (_) { finish(false); }
+    });
+    return transportPromise;
+  }
   const pending=new Map();
   port.onmessage=event=>{
     let m;
     try { m=JSON.parse(event.data); } catch (_) { return; }
+    if (m.transportCapability) { handleCapability?.(m.transportCapability); return; }
     const job=pending.get(m.id);
     if (!job) return;
     pending.delete(m.id); clearTimeout(job.timer);
@@ -32,19 +45,38 @@
       let blob=await toBlob(canvas);
       if(blob.size>16*1024*1024)blob=await new Promise((r,j)=>canvas.toBlob(b=>b?r(b):j(Error('画像変換失敗')),'image/jpeg',.92));
       if(blob.size>16*1024*1024)throw Error('画像サイズが上限を超えています。');
-      return await new Promise((resolve,reject)=>{
-        const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);
-        reader.onerror=()=>reject(Error('画像読み込み失敗'));reader.readAsDataURL(blob);
-      });
+      return blob;
     } finally { if(bitmap&&bitmap!==input)bitmap.close();if(canvas)canvas.width=canvas.height=0; }
   }
+  const toBase64=blob=>new Promise((resolve,reject)=>{
+    const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);
+    reader.onerror=()=>reject(Error('画像読み込み失敗'));reader.readAsDataURL(blob);
+  });
   async function recognize(input) {
-    const data=await prepare(input);
+    // Start feature negotiation alongside the unchanged image preparation.
+    const binary=supportsBinary(), blob=await prepare(input);
+    if(sequence>=0xffffffff)throw Error('画面を開き直してください。');
+    const id=String(++sequence);
+    let frame;
+    if(await binary) {
+      const header=new ArrayBuffer(8), view=new DataView(header);
+      view.setUint32(0,0x4f435231);view.setUint32(4,Number(id)); // OCR1, request ID (BE).
+      frame=await new Blob([header,blob]).arrayBuffer();
+    }
+    const postLegacy=async()=>{const data=await toBase64(blob);if(pending.has(id))port.postMessage(JSON.stringify({id,op:'recognize',data}));};
     return new Promise((resolve,reject)=>{
-      const id=String(++sequence),timer=setTimeout(()=>{pending.delete(id);reject(Error('認識がタイムアウトしました。'));},240000);
+      const timer=setTimeout(()=>{pending.delete(id);reject(Error('認識がタイムアウトしました。'));},240000);
       pending.set(id,{resolve,reject,timer});
-      try { port.postMessage(JSON.stringify({id,op:'recognize',data})); }
-      catch(e){pending.delete(id);clearTimeout(timer);reject(e);}
+      async function send() {
+        try {
+          if(frame) {
+            try { port.postMessage(frame); return; }
+            catch (_) { transportPromise=Promise.resolve(false); }
+          }
+          await postLegacy();
+        } catch(e) { if(pending.delete(id)){clearTimeout(timer);reject(e);} }
+      }
+      send();
     });
   }
   // Compat shape for the existing university textbook and grade-image workflows.
