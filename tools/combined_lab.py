@@ -3,7 +3,7 @@ Isolated candidate only; no release signing or user data.
 """
 import json, pathlib, sys, tempfile, zipfile
 from runtime_lab import ROOT, sha, patch as runtime_patch, rewzip
-from float_entropy import pack, restore
+from fast_group_pack import pack, restore
 
 def prepare():
     path=ROOT/'tools/prepare_ppocr.py'
@@ -86,3 +86,4 @@ if __name__=='__main__':
     elif cmd=='verify':verify()
     elif cmd=='inspect':inspect(pathlib.Path(sys.argv[2]),sys.argv[3],pathlib.Path(sys.argv[4]))
     else:raise SystemExit('prepare | patch ABI MODELS NATIVES | verify | inspect APK ABI OUT')
+
