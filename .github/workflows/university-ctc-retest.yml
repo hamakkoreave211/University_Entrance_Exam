@@ -1,0 +1,67 @@
+name: University CTC exact native retest with launch diagnostics
+on:
+  push:
+    branches: [university-exact-ctc-retest-lab]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  retest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: 'false'
+      - run: python -m pip install websocket-client==1.8.0
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51734813271
+          name: slim-shared-x86_64-unsigned-diagnostic
+          path: ${{ runner.temp }}/baseline
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51737203021
+          name: ctc-top1-x86_64-unsigned-diagnostic
+          path: ${{ runner.temp }}/candidate
+      - run: bash tools/static_native/sign-test-pair.sh "$RUNNER_TEMP/baseline/candidate.apk" "$RUNNER_TEMP/base-signed.apk" "$RUNNER_TEMP/candidate/candidate.apk" "$RUNNER_TEMP/candidate-signed.apk"
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Exact candidate boot and OCR diagnostics before ABBA
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
+          script: |
+            adb logcat -c
+            python tests/ctc-regression.py run "$RUNNER_TEMP/candidate-signed.apk" preflight.json || { python tools/lean_runtime/boot_diagnostics.py diagnostics; exit 1; }
+            python tools/ctc_top1/memory_regression.py "$RUNNER_TEMP/base-signed.apk" "$RUNNER_TEMP/candidate-signed.apk" memory-regression.json || { python tools/lean_runtime/boot_diagnostics.py diagnostics; exit 1; }
+            python tools/storage_control/upgrade-storage-controlled.py "$RUNNER_TEMP/base-signed.apk" "$RUNNER_TEMP/candidate-signed.apk" storage.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ctc-retest-verification
+          path: |
+            preflight.json
+            baseline1.json
+            baseline2.json
+            candidate1.json
+            candidate2.json
+            memory-regression.json
+            storage.json
+            diagnostics/
+          retention-days: 7
+          if-no-files-found: warn
