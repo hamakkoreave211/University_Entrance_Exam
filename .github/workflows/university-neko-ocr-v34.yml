@@ -1,0 +1,93 @@
+name: Neko OCR V3.4 strict precision and phase ABI
+on:
+  push:
+    branches: [university-neko-ocr-v34-lab]
+    paths: ['.github/workflows/university-neko-ocr-v34.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  precision:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51715090594
+          name: runtime-models
+          path: ${{ runner.temp }}/teacher
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51812037354
+          name: neko-ocr-v3-next-results
+          path: ${{ runner.temp }}/prior
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51815064803
+          name: neko-ocr-v33-results
+          path: ${{ runner.temp }}/trained
+      - name: Strict independent comparison
+        env:
+          OMP_NUM_THREADS: '3'
+          OPENBLAS_NUM_THREADS: '3'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk fonts-dejavu-core fonts-dejavu-extra
+          python -m pip install numpy==1.26.4 onnxruntime==1.21.1 pillow==11.1.0 fonttools==4.55.3
+          cd tools/neko_ocr_curriculum
+          gcc -std=c11 -Os -flto -fPIC -shared -s -fno-fast-math -pthread phase_native.c native_preprocess.c -lz -lm -o /tmp/neko.so
+          python large_independent.py "$RUNNER_TEMP/teacher/arm" "$RUNNER_TEMP/prior" "$RUNNER_TEMP/trained" /tmp/neko.so "$GITHUB_WORKSPACE/results" --lines 1440
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: neko-ocr-v34-strict-results
+          path: results
+          retention-days: 7
+          if-no-files-found: warn
+  abi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Real Android NDK ABI size with phase scorer
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          ndk="$(find "$sdk/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          test -n "$ndk"
+          tool="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          mkdir -p abi
+          cp "$ndk/source.properties" abi/ndk.properties
+          echo 'NEKO_1 { global: neko_v3_*; local: *; };' > export.map
+          for target in aarch64-linux-android23 armv7a-linux-androideabi23; do
+            out="abi/$target.so"
+            "$tool/$target-clang" -std=c11 -Oz -flto -shared -fPIC -fno-fast-math -ffunction-sections -fdata-sections -Wl,--gc-sections,--exclude-libs,ALL,--version-script=export.map,-z,max-page-size=16384 -s tools/neko_ocr_curriculum/phase_native.c tools/neko_ocr_curriculum/native_preprocess.c -lz -lm -o "$out"
+            "$tool/llvm-readelf" -h -d -l -s "$out" > "$out.readelf.txt"
+            grep -q 'neko_v3_decode_phase_joint' "$out.readelf.txt"
+            if grep -q 'libc++_shared.so' "$out.readelf.txt"; then exit 1; fi
+          done
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          r=Path('abi')
+          data={'scope':'actual NDK libraries plus prior measured shell and trained V3.3 lossless assets; not signed APK','libraries':[]}
+          for p in sorted(r.glob('*.so')):
+              b=p.read_bytes();size=len(b);total=536386+1373130+size
+              data['libraries'].append({'file':p.name,'bytes':size,'sha256':hashlib.sha256(b).hexdigest(),'component_sum_bytes':total,'remaining_before_jni_packaging':2000000-total})
+          (r/'report.json').write_text(json.dumps(data,indent=2));print(json.dumps(data,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: neko-ocr-v34-abi-results
+          path: abi
+          retention-days: 7
+          if-no-files-found: warn
