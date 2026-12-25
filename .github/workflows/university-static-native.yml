@@ -1,0 +1,119 @@
+name: University exact-model static C++ runtime diagnostic
+on:
+  push:
+    branches: [university-exact-static-native-lab]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018'
+          log-accepted-android-sdk-licenses: 'false'
+      - run: python -m pip install websocket-client==1.8.0
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51718689146
+          name: slim-codec-${{ matrix.abi }}-experimental-apk
+          path: ${{ runner.temp }}/baseline
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51715090594
+          name: runtime-models
+          path: ${{ runner.temp }}/models
+      - name: Derive required JNI exports from the exact baseline APK
+        shell: bash
+        run: |
+          export ABI='${{ matrix.abi }}'
+          python - <<'PY'
+          import os,pathlib,zipfile
+          p=pathlib.Path(os.environ['RUNNER_TEMP']);abi=os.environ['ABI']
+          with zipfile.ZipFile(p/'baseline/candidate.apk') as z:
+              (p/'original-cv.so').write_bytes(z.read(f'lib/{abi}/libopencv_java4.so'))
+          PY
+          nm="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+          python tools/dex_jni.py "$RUNNER_TEMP/baseline/candidate.apk" "$RUNNER_TEMP/original-cv.so" "$RUNNER_TEMP/exports" --nm "$nm" --strict
+      - name: Build identical CPU kernels with statically linked C++ libraries
+        run: |
+          modelarch=arm
+          if [[ "${{ matrix.abi }}" == x86_64 ]]; then modelarch=amd64; fi
+          mkdir -p "$RUNNER_TEMP/static"
+          bash tools/static_native/ort-static-build.sh "${{ matrix.abi }}" ort "$RUNNER_TEMP/models/$modelarch" "$RUNNER_TEMP/static"
+          bash tools/static_native/cv-static-build.sh "${{ matrix.abi }}" "$RUNNER_TEMP/static" "$RUNNER_TEMP/exports"
+      - name: Fail closed on ABI, exports, byte identity or size regression
+        run: |
+          bin="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          python tools/static_native/repack.py --old "$RUNNER_TEMP/baseline/candidate.apk" --new "$RUNNER_TEMP/static" --out "$RUNNER_TEMP/unaligned.apk" --work "$RUNNER_TEMP/original" --report static-native.json --nm "$bin/llvm-nm" --readelf "$bin/llvm-readelf" --abi "${{ matrix.abi }}"
+          align="$ANDROID_HOME/build-tools/35.0.0/zipalign"
+          "$align" -P 16 -f 4 "$RUNNER_TEMP/unaligned.apk" "$RUNNER_TEMP/candidate.apk"
+          "$align" -c -P 16 -v 4 "$RUNNER_TEMP/candidate.apk" > alignment.txt
+          python tools/dex_jni.py "$RUNNER_TEMP/candidate.apk" "$RUNNER_TEMP/static/libopencv_java4.so" final-exports --nm "$bin/llvm-nm" --strict
+          python - <<'PY'
+          import json,os,pathlib
+          p=pathlib.Path('static-native.json');o=json.loads(p.read_text())
+          o['apk_bytes']= (pathlib.Path(os.environ['RUNNER_TEMP'])/'candidate.apk').stat().st_size
+          p.write_text(json.dumps(o,indent=2));assert o['apk_bytes']<o['before_apk_bytes']
+          PY
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: static-native-${{ matrix.abi }}-unsigned-diagnostic
+          path: ${{ runner.temp }}/candidate.apk
+          retention-days: 7
+      - name: Sign both emulator APKs with the same disposable key
+        if: matrix.abi == 'x86_64'
+        run: |
+          bash tools/static_native/sign-test-pair.sh "$RUNNER_TEMP/baseline/candidate.apk" "$RUNNER_TEMP/test-base.apk" "$RUNNER_TEMP/candidate.apk" "$RUNNER_TEMP/test-candidate.apk"
+      - name: Enable KVM
+        if: matrix.abi == 'x86_64'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Android OCR and synthetic storage verification
+        if: matrix.abi == 'x86_64'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
+          script: |
+            python tests/combined-regression.py run "$RUNNER_TEMP/test-base.apk" baseline-ocr.json
+            python tests/combined-regression.py run "$RUNNER_TEMP/test-candidate.apk" candidate-ocr.json
+            python tests/combined-regression.py compare baseline-ocr.json candidate-ocr.json regression.json
+            python tools/static_native/upgrade-storage.py "$RUNNER_TEMP/test-base.apk" "$RUNNER_TEMP/test-candidate.apk" storage.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: static-native-${{ matrix.abi }}-results
+          path: |
+            static-native.json
+            alignment.txt
+            final-exports/dex-jni.json
+            baseline-ocr.json
+            candidate-ocr.json
+            regression.json
+            storage.json
+          if-no-files-found: warn
+          retention-days: 7
