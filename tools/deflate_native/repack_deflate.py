@@ -26,7 +26,7 @@ def padding(start,align):
     return struct.pack('<HHH',0xd935,length-4,align)+bytes(length-6)
 
 def make(src,dest,report):
-    rows=[];central=[];old={}
+    rows=[];others=[];central=[];old={}
     with zipfile.ZipFile(src) as z,src.open('rb') as f,dest.open('wb') as w:
         assert z.testzip() is None
         assert len(z.infolist())==len(set(z.namelist()))
@@ -37,11 +37,11 @@ def make(src,dest,report):
             raw=z.read(i);old[i.filename]=sha(raw)
             f.seek(offsets(f,i));packed=f.read(i.compress_size)
             assert len(packed)==i.compress_size
-            if i.filename.endswith('.ort.bpe'):
+            if i.compress_type==8:
                 better=compress(raw,12)
                 assert zlib.decompress(better,-15)==raw
                 if len(better)<len(packed):packed=better
-                rows.append({'entry':i.filename,'original_compressed':i.compress_size,'new_compressed':len(packed),'sha256':sha(raw)})
+                (rows if i.filename.endswith('.ort.bpe') else others).append({'entry':i.filename,'original_compressed':i.compress_size,'new_compressed':len(packed),'sha256':sha(raw)})
             assert (raw if i.compress_type==0 else zlib.decompress(packed,-15))==raw
             dataCRC=zlib.crc32(raw)&0xffffffff
             year,month,day,hour,minute,sec=i.date_time
@@ -64,7 +64,7 @@ def make(src,dest,report):
             if i.compress_type==0:
                 align=16384 if i.filename.startswith('lib/') and i.filename.endswith('.so') else 4
                 assert offsets(f,i)%align==0
-    result={'input_apk_bytes':src.stat().st_size,'output_apk_bytes':dest.stat().st_size,'saved':src.stat().st_size-dest.stat().st_size,'all_entries_sha256_equal':True,'entry_count':len(old),'local_alignment_verified':True,'apk_sha256':sha(dest.read_bytes()),'models':rows}
+    result={'input_apk_bytes':src.stat().st_size,'output_apk_bytes':dest.stat().st_size,'saved':src.stat().st_size-dest.stat().st_size,'all_entries_sha256_equal':True,'entry_count':len(old),'local_alignment_verified':True,'apk_sha256':sha(dest.read_bytes()),'models':rows,'other_entries':others}
     assert result['saved']>0
     report.write_text(json.dumps(result,indent=2));print(json.dumps(result,indent=2))
 if __name__=='__main__':make(*map(Path,sys.argv[1:4]))
