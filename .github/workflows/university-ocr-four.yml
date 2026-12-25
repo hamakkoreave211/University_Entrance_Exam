@@ -1,0 +1,208 @@
+name: University four OCR engine comparison
+on:
+  push:
+    branches: [university-ocr-four-engine-lab]
+    paths: ['.github/workflows/university-ocr-four.yml','tools/ocr_four_lab/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libdeflate0
+          python -m pip install numpy==1.26.4 onnx==1.17.0 onnxruntime==1.21.1 PyYAML==6.0.2 flatbuffers packaging
+          python tools/ocr_four_lab/prepare_models.py "$RUNNER_TEMP/tiny"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tiny-pinned-models
+          path: |
+            ${{ runner.temp }}/tiny/arm
+            ${{ runner.temp }}/tiny/amd64
+            ${{ runner.temp }}/tiny/manifest.json
+          retention-days: 7
+  paddle:
+    needs: models
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018'
+          log-accepted-android-sdk-licenses: 'false'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ninja-build ant libdeflate0
+          python -m pip install numpy==1.26.4 onnx==1.17.0 onnxruntime==1.21.1 flatbuffers packaging
+      - uses: actions/download-artifact@v4
+        with:
+          name: tiny-pinned-models
+          path: ${{ runner.temp }}/tiny
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51715090594
+          name: runtime-models
+          path: ${{ runner.temp }}/small-models
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51762823643
+          name: integrated-reloc-${{ matrix.abi }}-unsigned-diagnostic
+          path: ${{ runner.temp }}/base
+      - name: Verify pinned model operators and build compatible runtime only if needed
+        run: |
+          ABI='${{ matrix.abi }}'
+          arch=arm; if [[ "$ABI" == x86_64 ]]; then arch=amd64; fi
+          python tools/ocr_four_lab/prepare_union.py "$RUNNER_TEMP/small-models" "$RUNNER_TEMP/tiny" "$RUNNER_TEMP/union" "$arch"
+          mkdir -p "$RUNNER_TEMP/paddle"
+          cp "$RUNNER_TEMP/union/required_operators_and_types.config" "$RUNNER_TEMP/union/reuse-baseline.txt" "$RUNNER_TEMP/paddle/"
+          core=()
+          if [[ "$(cat "$RUNNER_TEMP/union/reuse-baseline.txt")" != yes ]]; then
+            bash tools/packed_reloc/build_ort_core.sh "$ABI" ort "$RUNNER_TEMP/union" "$RUNNER_TEMP/ort"
+            bin="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin"
+            python tools/ocr_four_lab/audit_union.py "$RUNNER_TEMP/base/candidate.apk" "$RUNNER_TEMP/ort/libonnxruntime.so" "$bin/llvm-readelf" "$RUNNER_TEMP/paddle/native-audit.json" "$ABI"
+            core=("$RUNNER_TEMP/ort/libonnxruntime.so")
+          fi
+          python tools/ocr_four_lab/repack_models.py "$RUNNER_TEMP/base/candidate.apk" "$RUNNER_TEMP/tiny" "$RUNNER_TEMP/paddle" "$ABI" "${core[@]}"
+          for apk in "$RUNNER_TEMP/paddle/"*.apk; do
+            "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 -v 4 "$apk" > "${apk%.apk}-alignment.txt"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paddle-four-${{ matrix.abi }}
+          path: ${{ runner.temp }}/paddle
+          if-no-files-found: warn
+          retention-days: 7
+  mlkit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: 'false'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Build isolated bundled Japanese+Latin ML Kit APK
+        run: |
+          python tools/prepare_exam_assets.py
+          python tools/ocr_four_lab/patch_mlkit.py
+          ABI='${{ matrix.abi }}'
+          if [[ "$ABI" == x86_64 ]]; then
+            gradle --no-daemon -PocrEmulatorTest :app:assembleDebug
+            apk=app/build/outputs/apk/debug/app-debug.apk
+          else
+            gradle --no-daemon -PexamAbi="$ABI" :app:assembleRelease
+            apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          fi
+          git diff --exit-code -- index.html
+          mkdir -p "$RUNNER_TEMP/mlkit"
+          cp "$apk" "$RUNNER_TEMP/mlkit/mlkit.apk"
+          python tools/ocr_four_lab/check_mlkit.py "$RUNNER_TEMP/mlkit/mlkit.apk" "$ABI" > "$RUNNER_TEMP/mlkit/mlkit-sizes.json"
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 -v 4 "$RUNNER_TEMP/mlkit/mlkit.apk" > "$RUNNER_TEMP/mlkit/alignment.txt" || echo '16-KiB alignment check failed; diagnostic only.' > "$RUNNER_TEMP/mlkit/alignment-warning.txt"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mlkit-four-${{ matrix.abi }}
+          path: ${{ runner.temp }}/mlkit
+          if-no-files-found: warn
+          retention-days: 7
+  benchmark:
+    needs: [paddle, mlkit]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: 'false'
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: paddle-four-x86_64
+          path: ${{ runner.temp }}/apks
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: mlkit-four-x86_64
+          path: ${{ runner.temp }}/apks
+      - name: Sign only with disposable diagnostic key; generate identical 49 synthetic pages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk fonts-dejavu-core
+          python -m pip install numpy==1.26.4 Pillow==11.1.0 fonttools==4.55.3 websocket-client==1.8.0
+          mkdir -p "$RUNNER_TEMP/apks" results
+          keytool -genkeypair -keyalg RSA -keysize 2048 -validity 30 -keystore "$RUNNER_TEMP/test.p12" -storepass diagnostic -keypass diagnostic -alias diagnostic -dname CN=Disposable-OCR-Test
+          shopt -s nullglob
+          for apk in "$RUNNER_TEMP/apks/"*.apk; do
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$RUNNER_TEMP/test.p12" --ks-pass pass:diagnostic --key-pass pass:diagnostic --out "${apk%.apk}-signed.apk" "$apk"
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "${apk%.apk}-signed.apk"
+          done
+          rm -f "$RUNNER_TEMP/test.p12"
+          python tools/ocr_four_lab/fixtures.py "$RUNNER_TEMP/fixtures"
+          cp "$RUNNER_TEMP/fixtures/manifest.json" results/fixture-manifest.json
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Offline four-way Android benchmark
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
+          script: python tools/ocr_four_lab/compare_android.py "$RUNNER_TEMP/apks" "$RUNNER_TEMP/fixtures" results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: four-ocr-benchmark-results
+          path: results
+          retention-days: 7
+          if-no-files-found: warn
