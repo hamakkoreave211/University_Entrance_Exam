@@ -1,0 +1,57 @@
+name: Neko OCR V3.5 hard example phase-aware continuation
+on:
+  push:
+    branches: [university-neko-ocr-v35-lab]
+    paths: ['.github/workflows/university-neko-ocr-v35.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51715090594
+          name: runtime-models
+          path: ${{ runner.temp }}/teacher
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51812037354
+          name: neko-ocr-v3-next-results
+          path: ${{ runner.temp }}/prior
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51815064803
+          name: neko-ocr-v33-results
+          path: ${{ runner.temp }}/trained
+      - name: Install CPU training dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk fonts-dejavu-core fonts-dejavu-extra fonts-liberation
+          sudo apt-get install -y -qq fonts-ipafont-gothic fonts-ipafont-mincho || true
+          python -m pip install numpy==1.26.4 onnxruntime==1.21.1 scipy==1.15.2 pillow==11.1.0 fonttools==4.55.3 PyYAML==6.0.2
+          python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+      - name: Phase-aware hard training and independent comparison
+        env:
+          OMP_NUM_THREADS: '3'
+          MKL_NUM_THREADS: '3'
+          OPENBLAS_NUM_THREADS: '3'
+        run: |
+          python tools/neko_ocr_curriculum/train35.py "$RUNNER_TEMP/teacher/arm" "$RUNNER_TEMP/prior" "$RUNNER_TEMP/trained" results --steps 6400 --edu 3200
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: neko-ocr-v35-trained-results
+          path: results
+          retention-days: 7
+          if-no-files-found: warn
