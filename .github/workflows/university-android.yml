@@ -1,4 +1,4 @@
-name: University Entrance Exam Android v1.0.2
+name: University Entrance Exam Android v1.0.3
 on:
   workflow_dispatch:
   push:
@@ -8,6 +8,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -28,27 +31,29 @@ jobs:
       - name: Build and verify official PP-OCRv6 small SDK
         run: python3 tools/prepare_ppocr.py
       - name: Assemble unsigned APK
-        run: gradle --no-daemon :app:assembleRelease
+        run: gradle --no-daemon -PexamAbi=${{ matrix.abi }} :app:assembleRelease
       - name: Inspect built APK and verify compiled-model assets
         run: |
           apk=app/build/outputs/apk/release/app-release-unsigned.apk
           "${ANDROID_HOME}/build-tools/35.0.0/aapt" dump badging "$apk" > apk-badging.txt
-          python3 tests/verify_apk.py "$apk"
+          python3 tests/verify_apk.py "$apk" "${{ matrix.abi }}"
+          "${ANDROID_HOME}/build-tools/35.0.0/zipalign" -c -P 16 -v 4 "$apk" > alignment.txt
           sha256sum "$apk" > apk-sha256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: university-v1.0.2-inspection
+          name: university-v1.0.3-${{ matrix.abi }}-inspection
           path: |
             apk-badging.txt
             apk-sha256.txt
+            alignment.txt
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: university-v1.0.2-unsigned
+          name: university-v1.0.3-${{ matrix.abi }}-unsigned
           path: app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: university-v1.0.2-offline-apksigner
+          name: university-v1.0.3-${{ matrix.abi }}-offline-apksigner
           path: ${{ env.ANDROID_HOME }}/build-tools/35.0.0/lib/apksigner.jar
           if-no-files-found: error

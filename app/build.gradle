@@ -6,15 +6,35 @@ android {
         applicationId 'jp.nekoasuka.universityexam'
         minSdk 28
         targetSdk 34
-        versionCode 3
-        versionName '1.0.2'
+        versionCode 4
+        versionName '1.0.3'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         ndk {
             if (project.hasProperty('ocrEmulatorTest')) abiFilters 'x86_64'
-            else abiFilters 'arm64-v8a', 'armeabi-v7a'
+            else {
+                def examAbi = project.findProperty('examAbi') ?: 'arm64-v8a'
+                if (!(examAbi in ['arm64-v8a', 'armeabi-v7a'])) throw new GradleException('Unsupported examAbi: ' + examAbi)
+                abiFilters examAbi
+            }
         }
     }
-    buildTypes { release { minifyEnabled false } }
+    // Native libraries stay uncompressed and page-aligned for direct loading.
+    // This avoids a second extracted native-library copy occupying phone storage.
+    packaging { jniLibs { useLegacyPackaging = false } }
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        debug {
+            if (project.hasProperty('ocrEmulatorTest')) {
+                minifyEnabled true
+                shrinkResources true
+                proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            }
+        }
+    }
     kotlinOptions { jvmTarget = '17' }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
