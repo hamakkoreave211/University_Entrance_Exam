@@ -1,4 +1,4 @@
-name: Neko OCR V3.2 glyph and diversified curriculum
+name: Neko OCR V3.2 corrected CTC curriculum and glyph learning
 on:
   push:
     branches: [university-neko-ocr-v3-next-lab]
