@@ -1,0 +1,64 @@
+name: University mantissa sensitivity research (no release)
+on:
+  push:
+    branches: [university-ocr-mantissa-lab]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  screening:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk
+          python -m pip install numpy==1.26.4 onnx==1.17.0 onnxruntime==1.21.1 scipy==1.13.1 pillow==11.1.0 PyYAML==6.0.2
+      - name: Retrieve hash-pinned public original OCR models
+        run: |
+          python - <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0,'tools')
+          from runtime_lab import SOURCES,fetch,checked
+          for k,name,rev,file,h in SOURCES:
+              p=Path('model-lab/original')/k/file
+              fetch(f'https://huggingface.co/PaddlePaddle/{name}/resolve/{rev}/{file}',p)
+              checked(p,h)
+          PY
+      - name: Calibrate per-layer precision and evaluate held-out data
+        run: |
+          python tools/mantissa_screening/mantissa_search.py model-lab/original model-lab --extended
+          python tools/mantissa_screening/compare.py model-lab/original model-lab/candidates model-lab/screen --extended
+          python tools/mantissa_screening/compare.py model-lab/original model-lab/candidates model-lab/holdout --extended --holdout
+          python tools/mantissa_screening/measure.py model-lab model-lab/packed-report
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          reports={}
+          for name in ('screen','holdout'):
+              r=json.loads((Path('model-lab')/name/'results.json').read_text())
+              a=r['mantissa'];b=r['original']
+              checks={'samples':a['samples'],'identical':a['baseline_same'],'no_regressions':a['regressions_count']==0 and a['errors']<=b['errors'],'minimum_detection_iou':a['det_mask_iou_min'],'components_equal':all(x==y for x,y in a['det_component_counts'])}
+              checks['pass']=checks['samples']==checks['identical'] and checks['no_regressions'] and checks['minimum_detection_iou']>=.995 and checks['components_equal']
+              reports[name]=checks
+          Path('model-lab/gate.json').write_text(json.dumps(reports,indent=2))
+          print(reports)
+          assert all(v['pass'] for v in reports.values()),reports
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mantissa-screening-results
+          path: |
+            model-lab/mantissa-plan.json
+            model-lab/screen/results.json
+            model-lab/holdout/results.json
+            model-lab/packed-report/sizes.json
+            model-lab/gate.json
+          if-no-files-found: warn
+          retention-days: 7
