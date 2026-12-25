@@ -1,0 +1,82 @@
+name: University mantissa regression repair and new holdout
+on:
+  push:
+    branches: [university-ocr-mantissa-refinement-lab]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  refinement:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk
+          python -m pip install numpy==1.26.4 onnx==1.17.0 onnxruntime==1.21.1 scipy==1.13.1 pillow==11.1.0 PyYAML==6.0.2
+      - name: Retrieve only pinned public OCR models
+        run: |
+          python - <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0,'tools')
+          from runtime_lab import SOURCES,fetch,checked
+          for k,name,rev,file,h in SOURCES:
+              p=Path('model-lab/original')/k/file
+              fetch(f'https://huggingface.co/PaddlePaddle/{name}/resolve/{rev}/{file}',p)
+              checked(p,h)
+          PY
+      - name: Repair prior difference using only calibration and previous stress corpus
+        run: python tools/mantissa_refinement/refine.py model-lab/original model-lab
+      - name: Compare frozen refinement with previous tests and untouched fresh holdout
+        run: |
+          python tools/mantissa_refinement/compare.py model-lab/original model-lab/candidates model-lab/screen --extended --strict-whitespace
+          python tools/mantissa_refinement/compare.py model-lab/original model-lab/candidates model-lab/holdout --extended --holdout --strict-whitespace
+          python tools/mantissa_refinement/compare.py model-lab/original model-lab/candidates model-lab/stress --extended --stress --strict-whitespace
+          python tools/mantissa_refinement/compare.py model-lab/original model-lab/candidates model-lab/fresh --extended --fresh --strict-whitespace
+          python tools/mantissa_refinement/gate.py model-lab/gate.json model-lab/{screen,holdout,stress,fresh}/results.json
+      - name: Measure lossless exact BPE3 storage and validate Java decoder
+        run: |
+          set -euo pipefail
+          python tools/mantissa_refinement/measure.py model-lab model-lab/ort
+          mkdir -p "$RUNNER_TEMP/bpe3"
+          javac -d "$RUNNER_TEMP/bpe3" tools/mantissa_refinement/ModelEntropyV3.java tools/mantissa_refinement/BenchBPE3.java
+          java -Xmx512m -cp "$RUNNER_TEMP/bpe3" BenchBPE3 model-lab/ort/bench.zip | tee model-lab/ort/jvm.txt
+          python tools/mantissa_refinement/compare.py model-lab/original model-lab/ort/amd64 model-lab/ort-fresh --extended --fresh --strict-whitespace
+          python tools/mantissa_refinement/gate.py model-lab/ort-gate.json model-lab/ort-fresh/results.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mantissa-refinement-verification
+          path: |
+            model-lab/refinement.json
+            model-lab/gate.json
+            model-lab/ort-gate.json
+            model-lab/screen/results.json
+            model-lab/holdout/results.json
+            model-lab/stress/results.json
+            model-lab/fresh/results.json
+            model-lab/ort-fresh/results.json
+            model-lab/ort/sizes.json
+            model-lab/ort/jvm.txt
+            model-lab/ort/*/adaptive/required_operators_and_types.config
+          if-no-files-found: warn
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: mantissa-refined-ort-models
+          path: |
+            model-lab/ort/arm/adaptive/
+            model-lab/ort/amd64/adaptive/
+            model-lab/refinement.json
+          if-no-files-found: error
+          retention-days: 7
