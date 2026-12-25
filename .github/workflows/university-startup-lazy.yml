@@ -1,0 +1,99 @@
+name: University lazy exact completion image and alignment experiment
+on:
+  push:
+    branches: [university-exact-startup-lab]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: 'false'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libdeflate0
+          python -m pip install websocket-client==1.8.0
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51762823643
+          name: integrated-reloc-${{ matrix.abi }}-unsigned-diagnostic
+          path: ${{ runner.temp }}/base
+      - name: Exact lazy asset extraction and fill alignment gaps
+        run: |
+          python tools/packed_reloc/repack_startup.py "$RUNNER_TEMP/base/candidate.apk" "$RUNNER_TEMP/candidate.apk" result.json --lazy-completion
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 -v 4 "$RUNNER_TEMP/candidate.apk" > alignment.txt
+          python - <<'PY'
+          import os,pathlib,zipfile
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])
+          with zipfile.ZipFile(p/'base/candidate.apk') as z:
+              (p/'old.html').write_bytes(z.read('assets/index.html'))
+          with zipfile.ZipFile(p/'candidate.apk') as z:
+              (p/'new.html').write_bytes(z.read('assets/index.html'))
+              (p/'image.webp').write_bytes(z.read('assets/exam-completion.webp'))
+          PY
+          node tools/packed_reloc/lazy_completion_test.cjs "$RUNNER_TEMP/old.html" "$RUNNER_TEMP/new.html" "$RUNNER_TEMP/image.webp" > host-render-test.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: startup-lazy-${{ matrix.abi }}-unsigned-diagnostic
+          path: ${{ runner.temp }}/candidate.apk
+          retention-days: 7
+      - name: Sign disposable emulator key
+        if: matrix.abi == 'x86_64'
+        run: bash tools/static_native/sign-test-pair.sh "$RUNNER_TEMP/base/candidate.apk" "$RUNNER_TEMP/base-signed.apk" "$RUNNER_TEMP/candidate.apk" "$RUNNER_TEMP/candidate-signed.apk"
+      - name: Enable KVM
+        if: matrix.abi == 'x86_64'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Real WebView image, storage, startup and OCR gates
+        if: matrix.abi == 'x86_64'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
+          script: |
+            python tools/packed_reloc/completion_regression.py "$RUNNER_TEMP/base-signed.apk" "$RUNNER_TEMP/candidate-signed.apk" completion-regression.json
+            python tools/packed_reloc/startup_speed.py "$RUNNER_TEMP/base-signed.apk" "$RUNNER_TEMP/candidate-signed.apk" startup-speed.json
+            python tools/packed_reloc/speed_regression.py "$RUNNER_TEMP/base-signed.apk" "$RUNNER_TEMP/candidate-signed.apk" regression.json
+            python tools/storage_control/upgrade-storage-controlled.py "$RUNNER_TEMP/base-signed.apk" "$RUNNER_TEMP/candidate-signed.apk" storage.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: startup-lazy-${{ matrix.abi }}-verification
+          path: |
+            result.json
+            alignment.txt
+            host-render-test.json
+            completion-regression.json
+            startup-speed.json
+            baseline1.json
+            baseline2.json
+            candidate1.json
+            candidate2.json
+            regression.json
+            storage.json
+          retention-days: 7
+          if-no-files-found: warn
