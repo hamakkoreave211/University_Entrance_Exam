@@ -35,6 +35,10 @@ with tempfile.TemporaryDirectory(prefix="ppocr-build-") as temp:
     if not sha.startswith("b03f464"):
         raise RuntimeError("Unexpected official v3.7.0 commit")
     sdk=repo/"deploy/ppocr-android"
+    settings=sdk/"settings.gradle.kts"
+    lines=settings.read_text().splitlines(keepends=True)
+    assert sum("https://maven.aliyun.com/repository/" in line for line in lines)==5
+    settings.write_text("".join(line for line in lines if "https://maven.aliyun.com/repository/" not in line))
     assets=sdk/"ppocr-sdk/src/main/assets/models"
     if assets.exists(): shutil.rmtree(assets)
     for kind,model,revision,file,digest in MODELS:
