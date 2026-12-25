@@ -30,11 +30,18 @@ jobs:
           python tools/adaptive_android/prepare.py model-lab
           python - <<'PY'
           from pathlib import Path
+          import json
           def normalized(p): return sorted(l.strip() for l in p.read_text().splitlines() if l.strip() and not l.startswith('#'))
+          report={}
           for arch in ('arm','amd64'):
               old=Path('reference-models')/arch/'required_operators_and_types.config'
               new=Path('model-lab/ort-candidates')/arch/'adaptive'/'required_operators_and_types.config'
-              assert normalized(old)==normalized(new),f'Kernel requirements differ: {arch}'
+              same=normalized(old)==normalized(new)
+              report[arch]={'same':same,'new_config':normalized(new),'reference_config':normalized(old)}
+              if arch=='arm':assert same,f'ARM kernel requirements differ: {arch}'
+          # x86 CPU-dependent graph optimizations may select different kernels.
+          # Build a fresh reduced x86 runtime from the actual candidate config.
+          Path('model-lab/kernel-comparison.json').write_text(json.dumps(report,indent=2))
           PY
       - name: Re-screen FP32 graph and compiled x86 ORT independently
         run: |
@@ -53,6 +60,7 @@ jobs:
             model-lab/*-screen/results.json
             model-lab/*-holdout/results.json
             model-lab/gate.json
+            model-lab/kernel-comparison.json
             model-lab/ort-candidates/*/adaptive/required_operators_and_types.config
           if-no-files-found: warn
           retention-days: 7
@@ -182,7 +190,13 @@ jobs:
           }'''))
           PY
           modelarch=arm
-          if [[ "${{ matrix.abi }}" == x86_64 ]]; then modelarch=amd64; fi
+          if [[ "${{ matrix.abi }}" == x86_64 ]]; then
+            modelarch=amd64
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ninja-build ant
+            python -m pip install packaging flatbuffers
+            bash tools/native-build.sh x86_64 ort "$RUNNER_TEMP/models/$modelarch/adaptive" "$RUNNER_TEMP/natives/ort"
+          fi
           python tools/combined_lab.py patch "${{ matrix.abi }}" "$RUNNER_TEMP/models/$modelarch/adaptive" "$RUNNER_TEMP/natives"
           python - <<'PY'
           from pathlib import Path
@@ -207,9 +221,16 @@ jobs:
           with zipfile.ZipFile(prior) as a,zipfile.ZipFile(root/'candidate.apk') as b:
               assets=lambda z:{n:hashlib.sha256(z.read(n)).hexdigest() for n in z.namelist() if n.startswith('assets/') and not n.startswith('assets/models/')}
               native=lambda z:{n:hashlib.sha256(z.read(n)).hexdigest() for n in z.namelist() if n.startswith('lib/') and n.endswith('.so')}
-              assert assets(a)==assets(b) and native(a)==native(b)
+              assert assets(a)==assets(b)
+              na,nb=native(a),native(b)
+              assert set(na)==set(nb)
+              abi='${{ matrix.abi }}'
+              if abi=='x86_64':
+                  allowed={f'lib/{abi}/libonnxruntime.so',f'lib/{abi}/libonnxruntime4j_jni.so'}
+                  assert all(na[n]==nb[n] for n in na if n not in allowed)
+              else:assert na==nb
               assert (root/'candidate.apk').stat().st_size<prior.stat().st_size
-              Path('adaptive-integrity.json').write_text(json.dumps({'same_nonmodel_assets':True,'same_native_binaries':True,'old_bytes':prior.stat().st_size,'new_bytes':(root/'candidate.apk').stat().st_size},indent=2))
+              Path('adaptive-integrity.json').write_text(json.dumps({'same_nonmodel_assets':True,'same_native_binaries':na==nb,'x86_candidate_runtime_rebuilt_for_actual_config':abi=='x86_64','old_bytes':prior.stat().st_size,'new_bytes':(root/'candidate.apk').stat().st_size},indent=2))
               (root/'packaged-opencv.so').write_bytes(b.read('lib/${{ matrix.abi }}/libopencv_java4.so'))
           PY
           nm="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
