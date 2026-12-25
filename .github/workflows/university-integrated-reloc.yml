@@ -1,0 +1,139 @@
+name: University integrated native relocation diagnostic
+on:
+  push:
+    branches: [university-exact-integrated-reloc-lab]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018'
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Install dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ninja-build ant
+          python -m pip install numpy packaging flatbuffers websocket-client==1.8.0
+      - uses: actions/download-artifact@v4
+        if: matrix.abi == 'armeabi-v7a'
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51715090594
+          name: runtime-models
+          path: ${{ runner.temp }}/ocr-models
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51747714815
+          name: sparse-codebook-${{ matrix.abi }}-unsigned-diagnostic
+          path: ${{ runner.temp }}/base
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51760177228
+          name: packed-reloc-${{ matrix.abi }}-unsigned-diagnostic
+          path: ${{ runner.temp }}/cv
+      - uses: actions/download-artifact@v4
+        if: matrix.abi != 'armeabi-v7a'
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51760993080
+          name: ort-packed-${{ matrix.abi }}-unsigned-diagnostic
+          path: ${{ runner.temp }}/ort-apk
+      - name: Retry only ARM32 ORT core; skip unrelated Java Maven target
+        if: matrix.abi == 'armeabi-v7a'
+        run: |
+          ABI='${{ matrix.abi }}'
+          export ABI
+          python - <<'PY'
+          import os,pathlib,zipfile
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])
+          abi=os.environ['ABI']; arch='amd64' if abi=='x86_64' else 'arm'
+          import json,hashlib
+          model=p/'ocr-models'/arch
+          manifest=json.loads((model/'manifest.json').read_text())
+          # Confirm the EXACT same pinned recovered FP32 models.
+          assert manifest['ort_version']=='1.21.1' and manifest['target_platform']==arch
+          expected={'arm': {'det/inference.ort': 'c278eddafe6e549a91cdc91b751afb2ff4ac84e49747d88da786112bcdea7adf', 'rec/inference.ort': 'b217018928595b65219a0ec8ac6beb6590d0e85f0300ae763f2fac3043d090cc', 'rec/inference.yml': 'ab078671bb49f06228eadccd34f1bb501e157f7a047095ffb943ba81512c77d1'}, 'amd64': {'det/inference.ort': 'c5798f39a1ea89987110f06f16fffb7820b55ebc7f7d611e8bd046442336ced2', 'rec/inference.ort': '7a654ff5ac7ff3d75bf2eaf522972b2dccc68be07d590947010da7cbd39915dd', 'rec/inference.yml': 'ab078671bb49f06228eadccd34f1bb501e157f7a047095ffb943ba81512c77d1'}}
+          assert manifest['converted']==expected[arch]
+          for key,digest in manifest['converted'].items():
+              assert hashlib.sha256((model/key).read_bytes()).hexdigest()==digest,key
+          with zipfile.ZipFile(p/'base/candidate.apk') as z:
+              (p/'baseline-libonnxruntime.so').write_bytes(z.read(f'lib/{abi}/libonnxruntime.so'))
+          PY
+          arch=arm; if [[ "$ABI" == x86_64 ]]; then arch=amd64; fi
+          bash tools/packed_reloc/build_ort_core.sh "$ABI" ort "$RUNNER_TEMP/ocr-models/$arch" "$RUNNER_TEMP/ort"
+          bin="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          python tools/packed_reloc/check.py "$RUNNER_TEMP/baseline-libonnxruntime.so" "$RUNNER_TEMP/ort/libonnxruntime.so" "$bin/llvm-readelf" ort-relr.json
+      - name: Integrate three independently qualified smaller native payloads
+        run: |
+          ABI='${{ matrix.abi }}'
+          bin="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          if [[ "$ABI" == armeabi-v7a ]]; then
+            ort=(--ort-so "$RUNNER_TEMP/ort/libonnxruntime.so")
+          else
+            ort=(--ort-apk "$RUNNER_TEMP/ort-apk/candidate.apk")
+          fi
+          python tools/packed_reloc/merge.py "$RUNNER_TEMP/base/candidate.apk" "$RUNNER_TEMP/cv/candidate.apk" "$RUNNER_TEMP/candidate.apk" results "$bin/llvm-readelf" "$ABI" "${ort[@]}"
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 -v 4 "$RUNNER_TEMP/candidate.apk" > alignment.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: integrated-reloc-${{ matrix.abi }}-unsigned-diagnostic
+          path: ${{ runner.temp }}/candidate.apk
+          retention-days: 7
+      - name: Sign disposable emulator key
+        if: matrix.abi == 'x86_64'
+        run: bash tools/static_native/sign-test-pair.sh "$RUNNER_TEMP/cv/candidate.apk" "$RUNNER_TEMP/base-signed.apk" "$RUNNER_TEMP/candidate.apk" "$RUNNER_TEMP/candidate-signed.apk"
+      - name: Enable KVM
+        if: matrix.abi == 'x86_64'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Exact OCR regression and storage test
+        if: matrix.abi == 'x86_64'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
+          script: |
+            python tools/packed_reloc/speed_regression.py "$RUNNER_TEMP/base-signed.apk" "$RUNNER_TEMP/candidate-signed.apk" regression.json
+            python tools/storage_control/upgrade-storage-controlled.py "$RUNNER_TEMP/base-signed.apk" "$RUNNER_TEMP/candidate-signed.apk" storage.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integrated-reloc-${{ matrix.abi }}-verification
+          path: |
+            ort-relr.json
+            results/native-audit.json
+            results/combined-result.json
+            alignment.txt
+            baseline1.json
+            baseline2.json
+            candidate1.json
+            candidate2.json
+            regression.json
+            storage.json
+          retention-days: 7
+          if-no-files-found: warn
