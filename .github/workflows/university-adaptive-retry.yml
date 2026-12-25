@@ -1,0 +1,221 @@
+name: University adaptive candidate independent stress and emulator retry
+on:
+  push:
+    branches: [university-adaptive-x86-retry-lab]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  stress-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk
+          python -m pip install numpy==1.26.4 onnx==1.17.0 onnxruntime==1.21.1 scipy==1.13.1 pillow==11.1.0 PyYAML==6.0.2
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51728623443
+          name: adaptive-validated-ort-models
+          path: model-lab/ort
+      - name: Verify frozen adaptive candidate on original, stress and fresh corpora
+        run: |
+          python - <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0,'tools')
+          from runtime_lab import SOURCES,fetch,checked
+          for k,name,rev,file,h in SOURCES:
+              p=Path('model-lab/original')/k/file
+              fetch(f'https://huggingface.co/PaddlePaddle/{name}/resolve/{rev}/{file}',p)
+              checked(p,h)
+          PY
+          for kind in screen holdout stress fresh; do
+            case "$kind" in
+              screen) extra="";;
+              *) extra="--$kind";;
+            esac
+            python tools/mantissa_refinement/compare.py model-lab/original model-lab/ort/amd64 "model-lab/$kind" --extended --strict-whitespace $extra
+          done
+          python tools/mantissa_refinement/gate.py model-lab/gate.json model-lab/{screen,holdout,stress,fresh}/results.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: adaptive-independent-stress-verification
+          path: |
+            model-lab/gate.json
+            model-lab/screen/results.json
+            model-lab/holdout/results.json
+            model-lab/stress/results.json
+            model-lab/fresh/results.json
+          if-no-files-found: warn
+          retention-days: 7
+  candidate:
+    needs: stress-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [x86_64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018'
+          log-accepted-android-sdk-licenses: 'false'
+      - run: python -m pip install onnx==1.17.0 onnxruntime==1.21.1 numpy==1.26.4 websocket-client==1.8.0
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51728623443
+          name: adaptive-validated-ort-models
+          path: ${{ runner.temp }}/models
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51718689146
+          name: slim-codec-${{ matrix.abi }}-experimental-apk
+          path: ${{ runner.temp }}/exact
+      - name: Reuse verified native binaries and build new candidate from source
+        run: |
+          python tools/prepare_exam_assets.py
+          node tests/test_native_bridge.cjs
+          node tests/test_study_ocr.cjs app/src/main/assets/study-ocr.js
+          python tools/combined_lab.py prepare
+          python tools/prepare_ppocr.py
+          python - <<'PY'
+          from pathlib import Path
+          import zipfile,os
+          abi='${{ matrix.abi }}'; root=Path(os.environ['RUNNER_TEMP'])
+          apk,=list((root/'exact').rglob('*.apk'))
+          with zipfile.ZipFile(apk) as z:
+              assert z.testzip() is None
+              for label,names in [('ort',['libonnxruntime.so','libonnxruntime4j_jni.so']),('cv',['libopencv_java4.so','libc++_shared.so'])]:
+                  p=root/'natives'/label;p.mkdir(parents=True,exist_ok=True)
+                  for name in names:(p/name).write_bytes(z.read(f'lib/{abi}/{name}'))
+          p=Path('app/proguard-rules.pro');s=p.read_text()
+          old='-keep class org.opencv.** { *; }'
+          assert s.count(old)==1
+          p.write_text(s.replace(old,'''-keep,allowshrinking class org.opencv.** { *; }
+          -keep class org.opencv.core.CvException { *; }
+          -keepclassmembers class org.opencv.core.Mat {
+              long nativeObj;
+              <init>(long);
+          }'''))
+          PY
+          modelarch=arm
+          if [[ "${{ matrix.abi }}" == x86_64 ]]; then
+            modelarch=amd64
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ninja-build ant
+            python -m pip install packaging flatbuffers
+            bash tools/native-build.sh x86_64 ort "$RUNNER_TEMP/models/$modelarch/adaptive" "$RUNNER_TEMP/natives/ort"
+          fi
+          python tools/combined_lab.py patch "${{ matrix.abi }}" "$RUNNER_TEMP/models/$modelarch/adaptive" "$RUNNER_TEMP/natives"
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('app/build.gradle'); s=p.read_text()
+          assert s.count('versionCode 5')==1 and s.count("versionName '1.0.4'")==1
+          p.write_text(s.replace('versionCode 5','versionCode 6').replace("versionName '1.0.4'","versionName '1.0.5'"))
+          PY
+          if [[ "${{ matrix.abi }}" == x86_64 ]]; then
+            gradle --no-daemon -PocrEmulatorTest :app:assembleDebug
+            apk=app/build/outputs/apk/debug/app-debug.apk
+          else
+            gradle --no-daemon -PexamAbi="${{ matrix.abi }}" :app:assembleRelease
+            apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          fi
+          cp "$apk" "$RUNNER_TEMP/candidate.apk"
+          python tools/combined_lab.py inspect "$RUNNER_TEMP/candidate.apk" "${{ matrix.abi }}" adaptive-size.json
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 -v 4 "$RUNNER_TEMP/candidate.apk" > adaptive-alignment.txt
+          python - <<'PY'
+          from pathlib import Path
+          import zipfile,os,json,hashlib
+          root=Path(os.environ['RUNNER_TEMP']); prior,=list((root/'exact').rglob('*.apk'))
+          with zipfile.ZipFile(prior) as a,zipfile.ZipFile(root/'candidate.apk') as b:
+              assets=lambda z:{n:hashlib.sha256(z.read(n)).hexdigest() for n in z.namelist() if n.startswith('assets/') and not n.startswith('assets/models/')}
+              native=lambda z:{n:hashlib.sha256(z.read(n)).hexdigest() for n in z.namelist() if n.startswith('lib/') and n.endswith('.so')}
+              assert assets(a)==assets(b)
+              na,nb=native(a),native(b)
+              assert set(na)==set(nb)
+              abi='${{ matrix.abi }}'
+              if abi=='x86_64':
+                  allowed={f'lib/{abi}/libonnxruntime.so',f'lib/{abi}/libonnxruntime4j_jni.so'}
+                  assert all(na[n]==nb[n] for n in na if n not in allowed)
+              else:assert na==nb
+              assert (root/'candidate.apk').stat().st_size<prior.stat().st_size
+              Path('adaptive-integrity.json').write_text(json.dumps({'same_nonmodel_assets':True,'same_native_binaries':na==nb,'x86_candidate_runtime_rebuilt_for_actual_config':abi=='x86_64','old_bytes':prior.stat().st_size,'new_bytes':(root/'candidate.apk').stat().st_size},indent=2))
+              (root/'packaged-opencv.so').write_bytes(b.read('lib/${{ matrix.abi }}/libopencv_java4.so'))
+          PY
+          nm="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm"
+          python tools/dex_jni.py "$RUNNER_TEMP/candidate.apk" "$RUNNER_TEMP/packaged-opencv.so" final-exports --nm "$nm" --strict
+      - uses: actions/upload-artifact@v4
+        with:
+          name: adaptive-x86-retry-built-apk
+          path: ${{ runner.temp }}/candidate.apk
+          if-no-files-found: error
+          retention-days: 7
+      - name: Prepare exact and candidate APKs with common ephemeral test key
+        if: matrix.abi == 'x86_64'
+        run: |
+          apk=$(find "$RUNNER_TEMP/exact" -name '*.apk' -type f); test -f "$apk"
+          bash tools/mantissa_android/sign-test-pair.sh "$apk" "$RUNNER_TEMP/exact.apk" "$RUNNER_TEMP/candidate.apk" "$RUNNER_TEMP/candidate-test.apk"
+          cp tools/adaptive_android/upgrade-storage.py tests/upgrade-adaptive-storage.py
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Full Android OCR and in-place storage gate
+        if: matrix.abi == 'x86_64'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
+          script: |
+            python tests/combined-regression.py run "$RUNNER_TEMP/exact.apk" exact-ocr.json
+            python tests/combined-regression.py run "$RUNNER_TEMP/candidate-test.apk" adaptive-ocr.json
+            python tests/combined-regression.py compare exact-ocr.json adaptive-ocr.json adaptive-regression.json
+            python tests/upgrade-adaptive-storage.py "$RUNNER_TEMP/exact.apk" "$RUNNER_TEMP/candidate-test.apk" upgrade-adaptive.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: adaptive-retry-${{ matrix.abi }}-verification
+          path: |
+            adaptive-size.json
+            adaptive-alignment.txt
+            adaptive-integrity.json
+            combined-model-manifest.json
+            final-exports/dex-jni.json
+            exact-ocr.json
+            adaptive-ocr.json
+            adaptive-regression.json
+            upgrade-adaptive.json
+          if-no-files-found: warn
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: adaptive-retry-${{ matrix.abi }}-experimental-apk
+          path: ${{ runner.temp }}/candidate.apk
+          if-no-files-found: error
+          retention-days: 7
