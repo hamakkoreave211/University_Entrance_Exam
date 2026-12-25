@@ -1,0 +1,84 @@
+name: University ML Kit compressed native APK diagnostic
+on:
+  push:
+    branches: [university-ocr-four-engine-lab]
+    paths: ['.github/workflows/university-mlkit-legacy.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: 'false'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51768235615
+          name: mlkit-four-${{ matrix.abi }}
+          path: ${{ runner.temp }}/uncompressed
+      - name: Build same OCR engine; change only native packaging policy
+        run: |
+          python tools/prepare_exam_assets.py
+          python tools/ocr_four_lab/patch_mlkit.py
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('app/build.gradle');s=p.read_text();assert s.count('useLegacyPackaging = false')==1;p.write_text(s.replace('useLegacyPackaging = false','useLegacyPackaging = true'))
+          PY
+          ABI='${{ matrix.abi }}'
+          if [[ "$ABI" == x86_64 ]]; then
+            gradle --no-daemon -PocrEmulatorTest :app:assembleDebug
+            apk=app/build/outputs/apk/debug/app-debug.apk
+          else
+            gradle --no-daemon -PexamAbi="$ABI" :app:assembleRelease
+            apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          fi
+          git diff --exit-code -- index.html
+          mkdir -p "$RUNNER_TEMP/legacy"
+          cp "$apk" "$RUNNER_TEMP/legacy/mlkit.apk"
+          python tools/ocr_four_lab/check_mlkit.py "$RUNNER_TEMP/legacy/mlkit.apk" "$ABI" > "$RUNNER_TEMP/legacy/mlkit-sizes.json"
+          export ABI
+          python - <<'PY'
+          import pathlib,os,zipfile,json,hashlib
+          p=pathlib.Path(os.environ['RUNNER_TEMP']);a=p/'uncompressed/mlkit.apk';b=p/'legacy/mlkit.apk'
+          def signature(n):return n.startswith('META-INF/') and n.upper().endswith(('.SF','.RSA','.DSA','.EC','MANIFEST.MF'))
+          with zipfile.ZipFile(a) as x,zipfile.ZipFile(b) as y:
+              assert x.testzip() is None and y.testzip() is None
+              xn=set(x.namelist());yn=set(y.namelist())
+              changed=sorted(n for n in xn&yn if x.read(n)!=y.read(n) and not signature(n))
+              assert all(n=='AndroidManifest.xml' for n in changed),changed
+              assert not [n for n in xn^yn if not signature(n)],sorted(xn^yn)
+              native=[i for i in y.infolist() if i.filename.startswith('lib/') and i.filename.endswith('.so')]
+              assert native and all(i.compress_type==zipfile.ZIP_DEFLATED for i in native)
+              extra=sum(i.file_size for i in native)
+              report={'abi':os.environ['ABI'],'baseline_apk_bytes':a.stat().st_size,'compressed_apk_bytes':b.stat().st_size,'extracted_native_bytes':extra,'apk_plus_extracted_native_bytes':b.stat().st_size+extra,'all_non_manifest_payloads_identical':True,'manifest_changed':changed==['AndroidManifest.xml'],'native_compressed':True,'under_10_decimal_MB':b.stat().st_size<=10000000}
+              (p/'legacy/packaging-delta.json').write_text(json.dumps(report,indent=2));print(report)
+          PY
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -v 4 "$RUNNER_TEMP/legacy/mlkit.apk"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mlkit-compressed-${{ matrix.abi }}
+          path: ${{ runner.temp }}/legacy
+          if-no-files-found: warn
+          retention-days: 7
