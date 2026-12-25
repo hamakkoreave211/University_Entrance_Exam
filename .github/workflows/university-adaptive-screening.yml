@@ -1,0 +1,51 @@
+name: University adaptive precision sensitivity - no release
+on:
+  push:
+    branches: [university-ocr-adaptive-lab]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  screening:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk
+          python -m pip install numpy==1.26.4 onnx==1.17.0 onnxruntime==1.21.1 scipy==1.13.1 pillow==11.1.0 PyYAML==6.0.2
+      - name: Retrieve only hash-pinned public original OCR models
+        run: |
+          python - <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0,'tools')
+          from runtime_lab import SOURCES, fetch, checked
+          raw=Path('model-lab/original')
+          for k,name,rev,file,h in SOURCES:
+              p=raw/k/file
+              fetch(f'https://huggingface.co/PaddlePaddle/{name}/resolve/{rev}/{file}',p)
+              checked(p,h)
+          PY
+      - name: Calibrate by layer sensitivity, then verify screen and holdout
+        run: |
+          python tools/adaptive_screening/calibrate.py model-lab/original model-lab/candidates model-lab/calibration --extended
+          python tools/adaptive_screening/compare.py model-lab/original model-lab/candidates model-lab/screen --extended
+          python tools/adaptive_screening/compare.py model-lab/original model-lab/candidates model-lab/holdout --extended --holdout
+          python tools/hybrid_screening/gate.py model-lab model-lab/screening-summary.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: adaptive-ocr-screening-results
+          path: |
+            model-lab/calibration/calibration.json
+            model-lab/candidates/storage-sizes.json
+            model-lab/screen/results.json
+            model-lab/holdout/results.json
+            model-lab/screening-summary.json
+          if-no-files-found: warn
+          retention-days: 7
