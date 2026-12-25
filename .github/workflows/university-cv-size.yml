@@ -1,0 +1,108 @@
+name: University size-optimized exact OpenCV diagnostic
+on:
+  push:
+    branches: [university-exact-cv-size-lab]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018'
+          log-accepted-android-sdk-licenses: 'false'
+      - run: python -m pip install websocket-client==1.8.0
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51733402294
+          name: bpe4-fast-${{ matrix.abi }}-unsigned-diagnostic
+          path: ${{ runner.temp }}/baseline
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51736527050
+          name: decode-only-${{ matrix.abi }}-unsigned-diagnostic
+          path: ${{ runner.temp }}/slim-baseline
+      - name: Derive exact JNI and remove unreachable image encoders
+        run: |
+          export ABI='${{ matrix.abi }}'
+          python - <<'PYSRC'
+          import os,pathlib,zipfile
+          p=pathlib.Path(os.environ['RUNNER_TEMP'])
+          with zipfile.ZipFile(p/'baseline/candidate.apk') as z:
+              (p/'old-cv.so').write_bytes(z.read(f"lib/{os.environ['ABI']}/libopencv_java4.so"))
+          PYSRC
+          bin="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          python tools/dex_jni.py "$RUNNER_TEMP/baseline/candidate.apk" "$RUNNER_TEMP/old-cv.so" "$RUNNER_TEMP/exports" --nm "$bin/llvm-nm" --strict
+          command -v ninja && command -v ant || sudo apt-get install -y ninja-build ant
+          bash tools/cv_size/build.sh "${{ matrix.abi }}" "$RUNNER_TEMP/cv" "$RUNNER_TEMP/exports"
+          python tools/decode_only/check_cv.py "$RUNNER_TEMP/old-cv.so" "$RUNNER_TEMP/cv/libopencv_java4.so" "$bin" cv-result.json
+      - name: Byte-identity and Android alignment
+        run: |
+          python tools/decode_only/replace_cv.py "$RUNNER_TEMP/baseline/candidate.apk" "${{ matrix.abi }}" "$RUNNER_TEMP/cv/libopencv_java4.so" "$RUNNER_TEMP/decode-only.apk" codec-apk.json
+          python tools/shared_runtime/build_slim.py "$RUNNER_TEMP/decode-only.apk" "${{ matrix.abi }}" "$RUNNER_TEMP/cpp" shared-runtime.json
+          python tools/shared_runtime/replace_one_native.py "$RUNNER_TEMP/decode-only.apk" "${{ matrix.abi }}" "$RUNNER_TEMP/cpp/slim/libc++_shared.so" "$RUNNER_TEMP/candidate.apk" runtime-apk.json
+          python tools/decode_only/compare_combined.py "$RUNNER_TEMP/slim-baseline/candidate.apk" "$RUNNER_TEMP/candidate.apk" "${{ matrix.abi }}" apk-result.json
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 -v 4 "$RUNNER_TEMP/candidate.apk" > alignment.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cv-size-${{ matrix.abi }}-unsigned-diagnostic
+          path: ${{ runner.temp }}/candidate.apk
+          retention-days: 7
+      - name: Sign disposable emulator key
+        if: matrix.abi == 'x86_64'
+        run: bash tools/static_native/sign-test-pair.sh "$RUNNER_TEMP/slim-baseline/candidate.apk" "$RUNNER_TEMP/base-signed.apk" "$RUNNER_TEMP/candidate.apk" "$RUNNER_TEMP/candidate-signed.apk"
+      - name: Enable KVM
+        if: matrix.abi == 'x86_64'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Android full OCR and storage regression
+        if: matrix.abi == 'x86_64'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
+          script: |
+            python tools/cv_size/speed_regression.py "$RUNNER_TEMP/base-signed.apk" "$RUNNER_TEMP/candidate-signed.apk" regression.json
+            python tools/storage_control/upgrade-storage-controlled.py "$RUNNER_TEMP/base-signed.apk" "$RUNNER_TEMP/candidate-signed.apk" storage.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cv-size-${{ matrix.abi }}-verification
+          path: |
+            cv-result.json
+            codec-apk.json
+            shared-runtime.json
+            runtime-apk.json
+            apk-result.json
+            alignment.txt
+            baseline1.json
+            baseline2.json
+            candidate1.json
+            candidate2.json
+            regression.json
+            storage.json
+          retention-days: 7
+          if-no-files-found: warn
