@@ -48,7 +48,7 @@ def natural(t,g,seed,held):
 def train_render(t,g,seed):
  im=source(t,seed,False);n=math.ceil(im.width*48/im.height);need=ctc_frames(t)+8
  # Bucket natural aspect ratios; no long-line cap below CTC capacity.
- w=next((k for k in (320,384,448,512,640,768,896,1024,1280,1536,1792,2048) if k>=max(n,need*8)),None)
+ w=next((k for k in (320,384,448,512,640,768,896,1024,1280,1536,1792,2048) if k>=max(min(n,2048),need*8)),None)
  assert w is not None,(len(t),g,n,need)
- x,k=rec_tensor(im,w);assert x.shape[-1]//8>=need and k>=n-1
+ x,k=rec_tensor(im,w);assert x.shape[-1]//8>=need and k>=min(n,2048)-1
  return t,g,x.astype('f2'),k
