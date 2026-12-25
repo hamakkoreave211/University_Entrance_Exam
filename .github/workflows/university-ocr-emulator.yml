@@ -23,6 +23,8 @@ jobs:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
           log-accepted-android-sdk-licenses: 'false'
       - run: python3 tools/prepare_exam_assets.py && python3 tools/prepare_ppocr.py
+      - name: Install test-side WebSocket client
+        run: python3 -m pip install websocket-client==1.8.0
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -37,13 +39,12 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
           script: |
-            gradle --no-daemon -PocrEmulatorTest :app:connectedDebugAndroidTest
-            adb logcat -d -s ExamPerf:I '*:S' > exam-performance.txt
+            gradle --no-daemon -PocrEmulatorTest :app:assembleDebug
+            python3 tests/test_webview_cdp.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: university-v103-emulator-test-results
           path: |
-            app/build/outputs/androidTest-results/connected/
             exam-performance.txt
           if-no-files-found: warn
