@@ -1,0 +1,130 @@
+name: University packed native relocation and gap diagnostic
+on:
+  push:
+    branches: [university-exact-packed-reloc-lab]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018'
+          log-accepted-android-sdk-licenses: 'false'
+      - run: python -m pip install websocket-client==1.8.0
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51733402294
+          name: bpe4-fast-${{ matrix.abi }}-unsigned-diagnostic
+          path: ${{ runner.temp }}/bpe4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51747714815
+          name: sparse-codebook-${{ matrix.abi }}-unsigned-diagnostic
+          path: ${{ runner.temp }}/base
+      - name: Preserve every BPS6 payload and compressed stream while filling alignment gaps
+        run: |
+          aapt="$ANDROID_HOME/build-tools/35.0.0/aapt"
+          "$aapt" dump badging "$RUNNER_TEMP/base/candidate.apk" > base-badging.txt
+          grep -Fx "sdkVersion:'28'" base-badging.txt
+          python tools/packed_reloc/repack.py "$RUNNER_TEMP/base/candidate.apk" "$RUNNER_TEMP/gaps.apk" gap-result.json
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 -v 4 "$RUNNER_TEMP/gaps.apk" > gap-alignment.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packed-gaps-${{ matrix.abi }}-unsigned-diagnostic
+          path: ${{ runner.temp }}/gaps.apk
+          retention-days: 7
+      - name: Rebuild exact previously pinned native libraries with Android-28 packed relocations
+        run: |
+          export ABI='${{ matrix.abi }}'
+          python - <<'PY'
+          import os,pathlib,zipfile
+          p=pathlib.Path(os.environ['RUNNER_TEMP']);abi=os.environ['ABI']
+          with zipfile.ZipFile(p/'bpe4/candidate.apk') as z:
+              (p/'old-cv.so').write_bytes(z.read(f'lib/{abi}/libopencv_java4.so'))
+          with zipfile.ZipFile(p/'base/candidate.apk') as z:
+              for n in ['libopencv_java4.so','libc++_shared.so']:
+                  (p/('baseline-'+n)).write_bytes(z.read(f'lib/{abi}/{n}'))
+          PY
+          bin="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          python tools/dex_jni.py "$RUNNER_TEMP/bpe4/candidate.apk" "$RUNNER_TEMP/old-cv.so" "$RUNNER_TEMP/exports" --nm "$bin/llvm-nm" --strict
+          command -v ninja && command -v ant || sudo apt-get install -y ninja-build ant
+          bash tools/packed_reloc/build_cv.sh "$ABI" "$RUNNER_TEMP/cv" "$RUNNER_TEMP/exports"
+          python tools/packed_reloc/check.py "$RUNNER_TEMP/baseline-libopencv_java4.so" "$RUNNER_TEMP/cv/libopencv_java4.so" "$bin/llvm-readelf" cv-relr.json
+          python tools/decode_only/replace_cv.py "$RUNNER_TEMP/bpe4/candidate.apk" "$ABI" "$RUNNER_TEMP/cv/libopencv_java4.so" "$RUNNER_TEMP/cv-interim.apk" cv-interim.json
+          python tools/packed_reloc/build_cpp.py "$RUNNER_TEMP/cv-interim.apk" "$ABI" "$RUNNER_TEMP/cpp" cpp-build.json
+          python tools/packed_reloc/check.py "$RUNNER_TEMP/baseline-libc++_shared.so" "$RUNNER_TEMP/cpp/slim/libc++_shared.so" "$bin/llvm-readelf" cpp-relr.json
+      - name: Replace only checked native files in exact BPS6 APK
+        run: |
+          ABI='${{ matrix.abi }}'
+          python tools/packed_reloc/repack.py "$RUNNER_TEMP/base/candidate.apk" "$RUNNER_TEMP/candidate.apk" combined-result.json             --replace "lib/$ABI/libopencv_java4.so" "$RUNNER_TEMP/cv/libopencv_java4.so"             --replace "lib/$ABI/libc++_shared.so" "$RUNNER_TEMP/cpp/slim/libc++_shared.so"
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 -v 4 "$RUNNER_TEMP/candidate.apk" > alignment.txt
+          test "$(stat -c%s "$RUNNER_TEMP/candidate.apk")" -lt "$(stat -c%s "$RUNNER_TEMP/gaps.apk")"
+          python tools/dex_jni.py "$RUNNER_TEMP/candidate.apk" "$RUNNER_TEMP/cv/libopencv_java4.so" final-exports --nm "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" --strict
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packed-reloc-${{ matrix.abi }}-unsigned-diagnostic
+          path: ${{ runner.temp }}/candidate.apk
+          retention-days: 7
+      - name: Sign disposable emulator key
+        if: matrix.abi == 'x86_64'
+        run: bash tools/static_native/sign-test-pair.sh "$RUNNER_TEMP/base/candidate.apk" "$RUNNER_TEMP/base-signed.apk" "$RUNNER_TEMP/candidate.apk" "$RUNNER_TEMP/candidate-signed.apk"
+      - name: Enable KVM
+        if: matrix.abi == 'x86_64'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Exact OCR regression and storage test
+        if: matrix.abi == 'x86_64'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
+          script: |
+            python tools/packed_reloc/speed_regression.py "$RUNNER_TEMP/base-signed.apk" "$RUNNER_TEMP/candidate-signed.apk" regression.json
+            python tools/storage_control/upgrade-storage-controlled.py "$RUNNER_TEMP/base-signed.apk" "$RUNNER_TEMP/candidate-signed.apk" storage.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: packed-reloc-${{ matrix.abi }}-verification
+          path: |
+            base-badging.txt
+            gap-result.json
+            gap-alignment.txt
+            cv-relr.json
+            cv-interim.json
+            cpp-build.json
+            cpp-relr.json
+            combined-result.json
+            alignment.txt
+            final-exports/dex-jni.json
+            baseline1.json
+            baseline2.json
+            candidate1.json
+            candidate2.json
+            regression.json
+            storage.json
+          retention-days: 7
+          if-no-files-found: warn
