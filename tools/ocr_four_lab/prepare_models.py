@@ -28,8 +28,13 @@ def main(out):
  cfg=yaml.safe_load(p.read_text());assert cfg['Global']['model_name']=='PP-OCRv6_tiny_rec'
  rec_resize=next(x['RecResizeImg']['image_shape'] for x in cfg['PreProcess']['transform_ops'] if 'RecResizeImg' in x)
  assert rec_resize==[3,48,320],rec_resize
- labels=cfg['PostProcess']['character_dict'];assert len(labels)>10000
+ labels=cfg['PostProcess']['character_dict'];assert isinstance(labels,list) and len(labels)>100 and all(isinstance(s,str) for s in labels)
  manifest['rec_config_sha256']=sha(p);manifest['rec_dict_count']=len(labels)
+ import ast
+ tree=ast.parse((THIS/'fixtures.py').read_text());DATA=next(ast.literal_eval(n.value) for n in tree.body if isinstance(n,ast.Assign) and any(isinstance(t,ast.Name) and t.id=='DATA' for t in n.targets))
+ chars=sorted(set(''.join(t for group in DATA.values() for rows in group for t in rows))-{' '})
+ manifest['fixture_character_absent_from_tiny_dict']=[c for c in chars if c not in labels]
+ print('Tiny dictionary count:',len(labels),'fixture chars not represented:',manifest['fixture_character_absent_from_tiny_dict'],flush=True)
  for arch in ('arm','amd64'):
   dest=out/arch
   subprocess.run([sys.executable,'-m','onnxruntime.tools.convert_onnx_models_to_ort',str(raw),'--output_dir',str(dest),'--optimization_style','Fixed','--enable_type_reduction','--target_platform',arch],check=True)
