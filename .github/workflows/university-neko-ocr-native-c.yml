@@ -1,0 +1,61 @@
+name: Neko OCR V3 pure C Android ABI size and linkage
+on:
+  push:
+    branches: [university-neko-ocr-v3-native-lab]
+    paths: ['.github/workflows/university-neko-ocr-native-c.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  android-abi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build pure C arm64 and arm32 with system libraries only
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          ndk="$(find "$sdk/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          test -n "$ndk"
+          tool="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          cat "$ndk/source.properties"
+          mkdir -p results
+          cp "$ndk/source.properties" results/ndk.properties
+          cat > export.map <<'EOF'
+          NEKO_1 { global: neko_v3_*; local: *; };
+          EOF
+          for abi in arm64-v8a armeabi-v7a; do
+            case "$abi" in
+              arm64-v8a) target=aarch64-linux-android23;;
+              armeabi-v7a) target=armv7a-linux-androideabi23;;
+            esac
+            for opt in Os Oz; do
+              out="results/$abi-$opt.so"
+              "$tool/$target-clang" -std=c11 "-$opt" -flto -fPIC -shared -fno-fast-math -ffunction-sections -fdata-sections -Wl,--gc-sections,--exclude-libs,ALL,--version-script=export.map,-z,max-page-size=16384 -s tools/neko_ocr_native/native_ocr_c.c -lz -lm -o "$out"
+              "$tool/llvm-readelf" -h -d -l -s "$out" > "$out.readelf.txt"
+              grep -q 'neko_v3_open' "$out.readelf.txt"
+              grep -q 'neko_v3_detect' "$out.readelf.txt"
+              if grep -q 'libc++_shared.so' "$out.readelf.txt"; then echo 'external C++ runtime forbidden'; exit 1; fi
+              wc -c "$out"
+            done
+          done
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib,json
+          r=Path('results')
+          assets={'recognition':1300185,'detection':23102}
+          shell=536386
+          res={'scope':'actual NDK-built ABI library size, mathematical capacity estimate with prior measured shell/asset sizes; no JNI, Android execution, APK build, signature, or precision gate','shell_prior_bytes':shell,'assets_prior_bytes':assets,'target_bytes':2000000,'libraries':[]}
+          for p in sorted(r.glob('*.so')):
+              b=p.read_bytes();total=shell+sum(assets.values())+len(b)
+              res['libraries'].append({'file':p.name,'bytes':len(b),'sha256':hashlib.sha256(b).hexdigest(),'component_sum_bytes':total,'remaining_before_packaging_and_jni':2000000-total})
+          (r/'report.json').write_text(json.dumps(res,indent=2));print(json.dumps(res,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: neko-ocr-v3-pure-c-abi-results
+          path: results
+          retention-days: 7
+          if-no-files-found: warn
