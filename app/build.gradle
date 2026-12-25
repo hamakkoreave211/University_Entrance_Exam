@@ -55,6 +55,8 @@ dependencies {
     implementation 'androidx.core:core-ktx:1.15.0'
 
     implementation 'androidx.webkit:webkit:1.12.1'
+    // AndroidX test uses this compile-time annotation; R8 checks it on the test APK.
+    androidTestImplementation 'com.google.errorprone:error_prone_annotations:2.36.0'
     androidTestImplementation 'androidx.test:core:1.6.1'
     androidTestImplementation 'androidx.test:runner:1.6.2'
     androidTestImplementation 'androidx.test.ext:junit:1.2.1'
