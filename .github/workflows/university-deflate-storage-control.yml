@@ -1,0 +1,63 @@
+name: University exact APK controlled storage preservation
+on:
+  push:
+    branches: [university-exact-storage-control-lab]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  storage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: 'false'
+      - run: python -m pip install websocket-client==1.8.0
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51718689146
+          name: slim-codec-x86_64-experimental-apk
+          path: ${{ runner.temp }}/baseline
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 51732089232
+          name: deflate12-x86_64-unsigned-diagnostic
+          path: ${{ runner.temp }}/candidate
+      - name: Match exact already tested APK payload and sign disposable identities
+        run: |
+          test "$(sha256sum "$RUNNER_TEMP/candidate/candidate.apk" | cut -d' ' -f1)" = bd3f0ffb208a0a76757bc932795e126ffece780d5dc6b481249cb04f4c8a5474
+          bash tools/static_native/sign-test-pair.sh "$RUNNER_TEMP/baseline/candidate.apk" "$RUNNER_TEMP/base-signed.apk" "$RUNNER_TEMP/candidate/candidate.apk" "$RUNNER_TEMP/candidate-signed.apk"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Isolate disk persistence, same-APK reinstall and real candidate update
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
+          script: python tools/storage_control/upgrade-storage-controlled.py "$RUNNER_TEMP/base-signed.apk" "$RUNNER_TEMP/candidate-signed.apk" controlled-storage.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: exact-deflate-controlled-storage
+          path: controlled-storage.json
+          if-no-files-found: warn
+          retention-days: 7
