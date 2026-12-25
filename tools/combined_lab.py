@@ -11,13 +11,10 @@ def prepare():
     anchor='    assets=sdk/"ppocr-sdk/src/main/assets/models"'
     assert s.count(anchor)==1
     code='''    java=sdk/"ppocr-sdk/src/main/java/com/paddle/ocr"
-    shutil.copyfile(ROOT/"tools/ModelEntropy.java",java/"util/ModelEntropy.java")
+    shutil.copyfile(ROOT/"tools/direct_memory/ModelEntropyDirect.java",java/"util/ModelEntropyDirect.java")
     manager=java/"engine/ORTSessionManager.kt"
-    original=manager.read_text()
-    old="context.assets.open(assetPath).use { it.readBytes() }"
-    new='context.assets.open(assetPath).use { if (assetPath.endsWith(".bpe")) com.paddle.ocr.util.ModelEntropy.decode(it) else it.readBytes() }'
-    assert original.count(old)==1
-    manager.write_text(original.replace(old,new))
+    assert hashlib.sha256(manager.read_bytes()).hexdigest()=="edc1b780d5277bcef93d052f3f1bddcad49830dcfa0a3b13ae63e18300e6f394"
+    manager.write_bytes((ROOT/"tools/direct_memory/ORTSessionManager.kt").read_bytes())
 '''
     path.write_text(s.replace(anchor,code+anchor))
 
@@ -86,3 +83,4 @@ if __name__=='__main__':
     elif cmd=='verify':verify()
     elif cmd=='inspect':inspect(pathlib.Path(sys.argv[2]),sys.argv[3],pathlib.Path(sys.argv[4]))
     else:raise SystemExit('prepare | patch ABI MODELS NATIVES | verify | inspect APK ABI OUT')
+
