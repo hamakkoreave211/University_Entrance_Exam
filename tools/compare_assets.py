@@ -1,7 +1,6 @@
 """Compare exact original ORT and every ordinary APK asset/native entry."""
 import sys,zipfile,json,hashlib,pathlib
 from fast_group_pack import restore
-from float_entropy import restore as old_restore
 
 def run(old,new,out):
     result={'asset_differences':[],'native_differences':[],'model_differences':[],'model_sha256':{}}
@@ -12,7 +11,7 @@ def run(old,new,out):
             result[field]=sorted((a_names^b_names)|{n for n in a_names&b_names if a.read(n)!=b.read(n)})
         for kind in ('det','rec'):
             name=f'assets/models/{kind}/inference.ort.bpe'
-            ref=old_restore(a.read(name));cand=restore(b.read(name))
+            ref=restore(a.read(name));cand=restore(b.read(name))
             if ref!=cand:result['model_differences'].append(name)
             result['model_sha256'][kind]=hashlib.sha256(cand).hexdigest()
     result['pass']=not any(result[k] for k in ('asset_differences','native_differences','model_differences'))
