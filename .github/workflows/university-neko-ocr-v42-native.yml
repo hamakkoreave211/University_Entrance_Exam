@@ -1,0 +1,60 @@
+name: Neko OCR V42 native lattice and TCN ABI
+on:
+  push:
+    branches: [university-neko-ocr-v42-native-lab]
+    paths: ['.github/workflows/university-neko-ocr-v42-native.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  abi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Cross compile independently for both ABIs
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          ndk="$(find "$sdk/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          test -n "$ndk"
+          tool="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          mkdir -p abi
+          cp "$ndk/source.properties" abi/ndk.properties
+          for kind in lattice tcn; do
+            if [ "$kind" = lattice ]; then
+              source=lattice.c
+              echo 'NEKO_V42 { global: neko_v42_*; neko_v41_open; neko_v41_close; neko_v41_label; neko_v3_prepare_rgb; neko_v3_error; local: *; };' > export.map
+              symbol=neko_v42_decode
+            else
+              source=tcn_engine.c
+              echo 'NEKO_TCN { global: neko_v4_*; neko_v3_prepare_rgb; neko_v3_error; local: *; };' > export.map
+              symbol=neko_v4_decode
+            fi
+            for target in aarch64-linux-android23 armv7a-linux-androideabi23; do
+              out="abi/$kind-$target.so"
+              "$tool/$target-clang" -std=c11 -Oz -flto -shared -fPIC -fno-fast-math -ffp-contract=off -ffunction-sections -fdata-sections -Wl,--gc-sections,--exclude-libs,ALL,--version-script=export.map,-z,max-page-size=16384 -s "tools/neko_ocr_curriculum/$source" tools/neko_ocr_curriculum/native_preprocess.c -lz -lm -o "$out"
+              "$tool/llvm-readelf" -h -d -l -s "$out" > "$out.readelf.txt"
+              grep -q "$symbol" "$out.readelf.txt"
+              if grep -q 'libc++_shared.so' "$out.readelf.txt"; then exit 1; fi
+            done
+          done
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          r=Path('abi')
+          data={'scope':'actual NDK library bytes plus prior shell, V42 HTML gzip delta, detector and respective recognition weights; component sum, not signed APK','libraries':[]}
+          for p in sorted(r.glob('*.so')):
+              b=p.read_bytes();size=len(b);weights=242635+1107253 if p.name.startswith('lattice') else 346588+821095
+              total=536386+26375+weights+23101+size
+              data['libraries'].append({'file':p.name,'bytes':size,'sha256':hashlib.sha256(b).hexdigest(),'component_sum_bytes':total,'remaining_before_jni_packaging':2000000-total})
+          (r/'report.json').write_text(json.dumps(data,indent=2));print(json.dumps(data,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: neko-ocr-v42-native-abi
+          path: abi
+          retention-days: 7
+          if-no-files-found: warn
