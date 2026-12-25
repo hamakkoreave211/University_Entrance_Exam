@@ -10,7 +10,9 @@ public final class ModelEntropy {
     private static int le(DataInputStream in) throws IOException {return Integer.reverseBytes(in.readInt());}
     public static byte[] decode(InputStream input) throws IOException {
         DataInputStream in=new DataInputStream(input);
-        if(in.readInt()!=0x42504532) throw new IOException("Invalid entropy header");
+        int magic=in.readInt();
+        boolean grouped=magic==0x42504534;
+        if(!grouped && magic!=0x42504532) throw new IOException("Invalid entropy header");
         int size=le(in), block=le(in), count=le(in);
         if(size<=0||size>MAX_MODEL||block<=0||block>MAX_BLOCK||(block&3)!=0||count<0||count>MAX_SEGMENTS)
             throw new IOException("Invalid entropy size");
@@ -18,18 +20,21 @@ public final class ModelEntropy {
         int last=0;
         for(int i=0;i<count;i++){
             int a=le(in),n=le(in),mode=le(in);
-            if(a<last||a>size||n<=0||(n&3)!=0||n>size-a||mode<1||mode>4)
+            if(a<last||a>size||n<=0||(n&3)!=0||n>size-a||mode<1||mode>(grouped?5:4))
                 throw new IOException("Invalid entropy segment");
             offsets[i]=a;ends[i]=last=a+n;modes[i]=mode;
         }
         byte[] out=new byte[size], buf=new byte[block];
+        int[] cursor=grouped?new int[256]:null;
         int pos=0;
         for(int i=0;i<count;i++){
             in.readFully(out,pos,offsets[i]-pos);pos=offsets[i];
             while(pos<ends[i]){
                 int n=Math.min(block,ends[i]-pos);
                 in.readFully(buf,0,n);
-                restoreBlock(buf,out,pos,n,modes[i]);pos+=n;
+                if(modes[i]==5)restoreGrouped(buf,out,pos,n,cursor);
+                else restoreBlock(buf,out,pos,n,modes[i]);
+                pos+=n;
             }
         }
         in.readFully(out,pos,size-pos);
@@ -80,6 +85,19 @@ public final class ModelEntropy {
         for(int p=pos+2;p<pos+bytes;p+=4){
             int c=out[p]&255,d=out[p+1]&255;
             out[p]=(byte)((c&127)|((d&1)<<7));out[p+1]=(byte)((d>>>1)|(c&128));
+        }
+    }
+    private static void restoreGrouped(byte[] buf,byte[] out,int pos,int bytes,int[] cursor){
+        int n=bytes/4;
+        java.util.Arrays.fill(cursor,0);
+        for(int j=0;j<n;j++)cursor[buf[j]&255]++;
+        int sum=0;
+        for(int j=0;j<256;j++){int count=cursor[j];cursor[j]=sum;sum+=count;}
+        for(int j=0;j<n;j++){
+            int exponent=buf[j]&255,ix=cursor[exponent]++,p=pos+4*j,c=buf[3*n+ix]&255;
+            out[p]=buf[n+ix];out[p+1]=buf[2*n+ix];
+            out[p+2]=(byte)((c&127)|((exponent&1)<<7));
+            out[p+3]=(byte)((exponent>>>1)|(c&128));
         }
     }
 }
