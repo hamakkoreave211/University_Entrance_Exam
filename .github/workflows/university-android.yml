@@ -1,8 +1,8 @@
-name: University Entrance Exam Android v1.0.0
+name: University Entrance Exam Android v1.0.1
 on:
   workflow_dispatch:
   push:
-    branches: [university-android-v100]
+    branches: [university-android-v101]
 permissions:
   contents: read
 jobs:
@@ -23,15 +23,32 @@ jobs:
           log-accepted-android-sdk-licenses: 'false'
       - name: Prepare local assets and test master integrity
         run: python3 tools/prepare_exam_assets.py && node tests/test_native_bridge.cjs
+      - name: Test OCR bridge and grade candidate handling
+        run: node tests/test_study_ocr.cjs app/src/main/assets/study-ocr.js
+      - name: Build and verify official PP-OCRv6 small SDK
+        run: python3 tools/prepare_ppocr.py
       - name: Assemble unsigned APK
         run: gradle --no-daemon :app:assembleRelease
+      - name: Inspect built APK and verify compiled-model assets
+        run: |
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          "${ANDROID_HOME}/build-tools/35.0.0/aapt" dump badging "$apk" > apk-badging.txt
+          python3 tests/verify_apk.py "$apk"
+          sha256sum "$apk" > apk-sha256.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: university-v1.0.0-unsigned
+          name: university-v1.0.1-inspection
+          path: |
+            apk-badging.txt
+            apk-sha256.txt
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: university-v1.0.1-unsigned
           path: app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: university-v1.0.0-offline-apksigner
+          name: university-v1.0.1-offline-apksigner
           path: ${{ env.ANDROID_HOME }}/build-tools/35.0.0/lib/apksigner.jar
           if-no-files-found: error

@@ -3,7 +3,10 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const master = fs.readFileSync('index.html','utf8');
 const generated = fs.readFileSync('app/src/main/assets/index.html','utf8');
-assert.equal(generated.replace('<script src="native-bridge.js"></script>','').replace('if(!window.ExamNative && "serviceWorker"','if("serviceWorker"'),master);
+const crypto=require('node:crypto');
+assert.equal(crypto.createHash('sha256').update(master).digest('hex'), '43912c6478d557895ae470d733095d16bcccd8475cc09bd19def97baa0f3e326');
+assert.ok(generated.includes('study-ocr.js') && generated.includes('window.StudyOcr.createWorker') && !/tesseract/i.test(generated));
+assert.equal(generated.match(/<script id="exam-ledger-data"[^>]*>([\s\S]*?)<\/script>/)?.[1],master.match(/<script id="exam-ledger-data"[^>]*>([\s\S]*?)<\/script>/)?.[1]);
 assert.ok(master.includes('neko_exam_master_db') && master.includes('neko_exam_master_v1'));
 for(const match of generated.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)) {
   if (/type=["']application\/json["']/i.test(match[0].split('>')[0])) JSON.parse(match[1]);

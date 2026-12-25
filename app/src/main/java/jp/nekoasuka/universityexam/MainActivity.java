@@ -2,6 +2,7 @@ package jp.nekoasuka.universityexam;
 
 import android.Manifest;
 import android.app.Activity;
+import jp.nekoasuka.studyocr.StudyOcrBridge;
 import android.app.AlertDialog;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -29,6 +30,7 @@ public class MainActivity extends Activity {
     private static final int OPEN = 100, SAVE = 101, CAMERA = 102;
     private static final int LIMIT = 32 * 1024 * 1024;
     private WebView view;
+    private StudyOcrBridge studyOcr;
     private ValueCallback<Uri[]> fileCallback;
     private PermissionRequest cameraRequest;
     private Export export;
@@ -67,9 +69,6 @@ public class MainActivity extends Activity {
                     return a != null ? a : blocked();
                 }
                 String scheme=u.getScheme(), host=u.getHost(), path=u.getPath();
-                if ("https".equals(scheme) && path!=null &&
-                    (("cdn.jsdelivr.net".equals(host) && (path.startsWith("/npm/tesseract.js@5.1.1/") || path.startsWith("/npm/tesseract.js-core@5.1.1/")))
-                    || ("tessdata.projectnaptha.com".equals(host) && path.startsWith("/4.0.0/")))) return null;
                 if ("blob".equals(scheme) || "data".equals(scheme)) return null;
                 return blocked();
             }
@@ -117,6 +116,7 @@ public class MainActivity extends Activity {
         } else {
             toast("Android System WebViewを更新すると画像コピー・保存が使えます");
         }
+        studyOcr = new StudyOcrBridge(this, view);
         view.loadUrl(HOME);
     }
 
@@ -277,6 +277,7 @@ public class MainActivity extends Activity {
             .setPositiveButton("閉じる",(d,w)->finish()).setNegativeButton("取消",null).show();
     }
     @Override protected void onDestroy() {
+        if(studyOcr!=null) studyOcr.close();
         if(fileCallback!=null) fileCallback.onReceiveValue(null);
         if(cameraRequest!=null) cameraRequest.deny();
         if(view!=null) {view.destroy();view=null;}
