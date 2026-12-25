@@ -1,0 +1,171 @@
+name: University OCR reduced native runtime experiment
+on:
+  push:
+    branches: [university-ocr-runtime-reduction]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: university-runtime-lab
+  cancel-in-progress: false
+jobs:
+  models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install onnxruntime==1.21.1
+      - run: python tools/runtime_lab.py prepare "${{ runner.temp }}/ocr-models"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runtime-models
+          path: |
+            ${{ runner.temp }}/ocr-models/arm
+            ${{ runner.temp }}/ocr-models/amd64
+          retention-days: 2
+          if-no-files-found: error
+  native:
+    needs: models
+    runs-on: ubuntu-latest
+    timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a, x86_64]
+        kind: [ort, cv]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0 ndk;27.2.12479018'
+          log-accepted-android-sdk-licenses: 'false'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ninja-build ant
+          python -m pip install numpy packaging flatbuffers
+      - uses: actions/download-artifact@v4
+        with:
+          name: runtime-models
+          path: ${{ runner.temp }}/ocr-models
+      - name: Build one ABI of pinned native dependency
+        shell: bash
+        run: |
+          modelarch=arm
+          if [[ "${{ matrix.abi }}" == x86_64 ]]; then modelarch=amd64; fi
+          bash tools/native-build.sh "${{ matrix.abi }}" "${{ matrix.kind }}" "$RUNNER_TEMP/ocr-models/$modelarch" "$RUNNER_TEMP/native-out"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: runtime-${{ matrix.abi }}-${{ matrix.kind }}
+          path: ${{ runner.temp }}/native-out
+          retention-days: 2
+          if-no-files-found: error
+  package:
+    needs: [models, native]
+    if: always() && needs.models.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a, x86_64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: 'false'
+      - uses: actions/download-artifact@v4
+        with:
+          name: runtime-models
+          path: ${{ runner.temp }}/ocr-models
+      - uses: actions/download-artifact@v4
+        with:
+          name: runtime-${{ matrix.abi }}-ort
+          path: ${{ runner.temp }}/natives/ort
+      - uses: actions/download-artifact@v4
+        with:
+          name: runtime-${{ matrix.abi }}-cv
+          path: ${{ runner.temp }}/natives/cv
+      - name: Prepare unchanged original master and pinned stock SDK
+        run: |
+          python3 tools/prepare_exam_assets.py
+          node tests/test_native_bridge.cjs
+          node tests/test_study_ocr.cjs app/src/main/assets/study-ocr.js
+          python3 tools/prepare_ppocr.py
+      - name: Build baseline emulator APK
+        if: matrix.abi == 'x86_64'
+        run: |
+          gradle --no-daemon -PocrEmulatorTest :app:assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/baseline.apk"
+      - name: Assemble isolated reduced-runtime candidate
+        run: |
+          modelarch=arm
+          if [[ "${{ matrix.abi }}" == x86_64 ]]; then modelarch=amd64; fi
+          python3 tools/runtime_lab.py patch "${{ matrix.abi }}" "$RUNNER_TEMP/ocr-models/$modelarch" "$RUNNER_TEMP/natives"
+          if [[ "${{ matrix.abi }}" == x86_64 ]]; then
+            gradle --no-daemon -PocrEmulatorTest :app:assembleDebug
+            apk=app/build/outputs/apk/debug/app-debug.apk
+          else
+            gradle --no-daemon -PexamAbi="${{ matrix.abi }}" :app:assembleRelease
+            apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          fi
+          cp "$apk" "$RUNNER_TEMP/candidate.apk"
+          python3 tools/runtime_lab.py inspect "$RUNNER_TEMP/candidate.apk" "${{ matrix.abi }}" runtime-size.json
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 -v 4 "$RUNNER_TEMP/candidate.apk" > runtime-alignment.txt
+      - name: Enable KVM and WebView test driver
+        if: matrix.abi == 'x86_64'
+        run: |
+          python3 -m pip install websocket-client==1.8.0
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Compare entire OCR pipeline against original APK
+        if: matrix.abi == 'x86_64'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect
+          script: |
+            python3 tests/runtime-regression.py run "$RUNNER_TEMP/baseline.apk" baseline-ocr.json
+            python3 tests/runtime-regression.py run "$RUNNER_TEMP/candidate.apk" candidate-ocr.json
+            python3 tests/runtime-regression.py compare baseline-ocr.json candidate-ocr.json runtime-regression.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: runtime-${{ matrix.abi }}-results
+          path: |
+            runtime-size.json
+            runtime-alignment.txt
+            baseline-ocr.json
+            candidate-ocr.json
+            runtime-regression.json
+            runtime-model-manifest.json
+          retention-days: 2
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: runtime-${{ matrix.abi }}-experimental-apk
+          path: ${{ runner.temp }}/candidate.apk
+          retention-days: 2
+          if-no-files-found: error
