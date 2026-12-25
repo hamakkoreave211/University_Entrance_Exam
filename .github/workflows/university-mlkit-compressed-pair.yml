@@ -1,4 +1,4 @@
-name: University offline small versus compressed ML Kit comparison
+name: University offline small versus compressed ML Kit fresh-install comparison
 on:
   push:
     branches: [university-ocr-four-engine-lab]
