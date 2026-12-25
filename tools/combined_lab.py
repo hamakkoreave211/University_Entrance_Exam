@@ -17,7 +17,20 @@ def prepare():
     old="context.assets.open(assetPath).use { it.readBytes() }"
     new='context.assets.open(assetPath).use { if (assetPath.endsWith(".bpe")) com.paddle.ocr.util.ModelEntropy.decode(it) else it.readBytes() }'
     assert original.count(old)==1
-    manager.write_text(original.replace(old,new))
+    assert hashlib.sha256(manager.read_bytes()).hexdigest()=="edc1b780d5277bcef93d052f3f1bddcad49830dcfa0a3b13ae63e18300e6f394"
+    top=ROOT/"tools/ctc_top1"
+    manager.write_bytes((top/"ORTSessionManager.kt").read_bytes())
+    for name,digest in (("engine/RecognitionEngine.kt","00e683a56ec2741a0daca0ff8f2ceb001ae690f30e03dc6118cd49828b747396"),("postprocess/CTCDecoder.kt","ae5ee6c3bd3e5993e80f20f2e35e90c7b50801d0b84fd9caff74966af4337a1f")):
+        target=java/name
+        assert hashlib.sha256(target.read_bytes()).hexdigest()==digest,name
+        target.write_bytes((top/target.name).read_bytes())
+    helper=sdk/"ppocr-sdk/src/main/java/ai/onnxruntime"
+    helper.mkdir(parents=True,exist_ok=True)
+    shutil.copyfile(top/"ExactTop1.java",helper/"ExactTop1.java")
+    settings=sdk/"settings.gradle.kts"
+    lines=settings.read_text().splitlines(keepends=True)
+    assert sum("https://maven.aliyun.com/repository/" in line for line in lines)==5
+    settings.write_text("".join(line for line in lines if "https://maven.aliyun.com/repository/" not in line))
 '''
     path.write_text(s.replace(anchor,code+anchor))
 
@@ -48,6 +61,8 @@ def patch(abi,models,native):
     p=ROOT/'app/src/main/java/jp/nekoasuka/studyocr/StudyOcrBridge.kt';s=p.read_text()
     for k in ('det','rec'):
         a=f'models/{k}/inference.ort';assert s.count(a)==1;s=s.replace(a,a+'.bpe')
+    assert s.count('.put("elapsedMs", output.totalTimeMs)')==1
+    s=s.replace('.put("elapsedMs", output.totalTimeMs)', '.put("elapsedMs", output.totalTimeMs).put("ctcNativeRuns", ai.onnxruntime.ExactTop1.getNativeRuns())')
     p.write_text(s)
     verify()
 
