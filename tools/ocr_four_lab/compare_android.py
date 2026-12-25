@@ -37,6 +37,9 @@ def run(name,apk,fixtures,manifest,out):
  d=driver;assert d.adb('shell','getprop','ro.kernel.qemu')=='1' and d.adb('shell','getprop','ro.product.cpu.abi')=='x86_64'
  report={'configuration':name,'apk_sha256':hashlib.sha256(apk.read_bytes()).hexdigest(),'apk_signed_bytes':apk.stat().st_size,'cases':[],'complete':False};conn=None
  try:
+  # Emulator-only and synthetic data only: avoid versionCode downgrade across independently built APKs.
+  # ADB uninstall is permitted only after the explicit qemu/x86_64 guard above.
+  subprocess.run(['adb','uninstall',d.PACKAGE],check=False,capture_output=True,text=True)
   d.adb('install','-r',str(apk));d.adb('shell','pm','clear',d.PACKAGE);d.adb('shell','am','force-stop',d.PACKAGE)
   conn,report['startup_ready_ms']=connect()
   for item in manifest:
