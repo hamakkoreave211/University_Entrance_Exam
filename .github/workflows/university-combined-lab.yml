@@ -73,6 +73,22 @@ jobs:
         run: |
           modelarch=arm
           if [[ "${{ matrix.abi }}" == x86_64 ]]; then modelarch=amd64; fi
+          # R8 must trim Java native declarations to the same reachability set used to link OpenCV.
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('app/proguard-rules.pro')
+          s=p.read_text()
+          old='-keep class org.opencv.** { *; }'
+          assert s.count(old)==1
+          new="""-keep,allowshrinking class org.opencv.** { *; }
+          # Native exception translation and named JNI data fields.
+          -keep class org.opencv.core.CvException { *; }
+          -keepclassmembers class org.opencv.core.Mat {
+              long nativeObj;
+              <init>(long);
+          }"""
+          p.write_text(s.replace(old,new))
+          PY
           python tools/combined_lab.py patch "${{ matrix.abi }}" "$RUNNER_TEMP/ocr-models/$modelarch" "$RUNNER_TEMP/natives"
           if [[ "${{ matrix.abi }}" == x86_64 ]]; then
             gradle --no-daemon -PocrEmulatorTest :app:assembleDebug
