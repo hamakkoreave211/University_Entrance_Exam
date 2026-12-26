@@ -1,0 +1,50 @@
+name: Neko OCR V46 SIMD hybrid Android ABI
+on:
+  push:
+    branches: [university-neko-ocr-v46-native-lab]
+    paths: ['.github/workflows/university-neko-ocr-v46-native.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  abi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build both visual encoders with one native classifier
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          ndk="$(find "$sdk/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          test -n "$ndk"
+          tool="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          mkdir -p abi
+          cp "$ndk/source.properties" abi/ndk.properties
+          echo 'NEKO_V44 { global: neko_v43_open; neko_v43_close; neko_v43_label; neko_v43_exact_count; neko_v44_decode; neko_v3_prepare_rgb; neko_v3_error; local: *; };' > export.map
+          for target in aarch64-linux-android23 armv7a-linux-androideabi23; do
+            out="abi/$target.so"
+            "$tool/$target-clang" -std=c11 -Oz -flto -shared -fPIC -fno-fast-math -ffp-contract=off -ffunction-sections -fdata-sections -Wl,--gc-sections,--exclude-libs,ALL,--version-script=export.map,-z,max-page-size=16384 -s tools/neko_ocr_curriculum/v46_native.c tools/neko_ocr_curriculum/wide_preprocess.c -lz -lm -o "$out"
+            "$tool/llvm-readelf" -h -d -l -s "$out" > "$out.readelf.txt"
+            grep -q 'neko_v44_decode' "$out.readelf.txt"
+            if grep -q 'libc++_shared.so' "$out.readelf.txt"; then exit 1; fi
+          done
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          r=Path('abi')
+          v={5632:792383,6144:811670,6400:821281,6145:811690}
+          d={'scope':'actual NDK library plus V42 shell, HTML gzip delta, shared dictionary/visuals 545428 B, detector, V44 or V46 exact-row recovery head; 4096 input ceiling; component sum only, no signed APK or JNI','libraries':[]}
+          for p in sorted(r.glob('*.so')):
+              b=p.read_bytes();size=len(b);totals={str(e):536386+26375+23101+545428+h+size for e,h in v.items()}
+              d['libraries'].append({'file':p.name,'bytes':size,'sha256':hashlib.sha256(b).hexdigest(),'component_sum_bytes':totals,'remaining_before_jni_packaging':{k:2000000-x for k,x in totals.items()}})
+          (r/'report.json').write_text(json.dumps(d,indent=2));print(json.dumps(d,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: neko-ocr-v46-native-abi
+          path: abi
+          retention-days: 7
+          if-no-files-found: warn
