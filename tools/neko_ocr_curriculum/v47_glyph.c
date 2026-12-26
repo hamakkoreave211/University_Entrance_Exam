@@ -1,0 +1,108 @@
+// V47 tiny visual glyph bank; separate from the V46 sequence engine.
+// No language-model inference. Only image-derived square-glyph features.
+// Bank entries are supervised regular-font prototypes; 12x12 two-bit density.
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+#include <stdio.h>
+#include <zlib.h>
+enum {G=12,N=144,PACKED=36,MAX_CLASSES=768,MAX_GLYPHS=12,MAX_WIDTH=4096,RECORD=2+2*(1+PACKED)};
+typedef struct {int n;uint8_t*records;} GlyphBank;
+static uint32_t rd32(const uint8_t*p){return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
+static int id_at(const uint8_t*p){return p[0]|p[1]<<8;}
+void*neko_glyph_open(const char*path){
+ if(!path)return NULL;FILE*f=fopen(path,"rb");if(!f)return NULL;
+ if(fseek(f,0,SEEK_END)){fclose(f);return NULL;}long n=ftell(f);
+ if(n<16||n>100000||fseek(f,0,SEEK_SET)){fclose(f);return NULL;}
+ uint8_t*p=malloc((size_t)n);if(!p){fclose(f);return NULL;}
+ size_t got=fread(p,1,(size_t)n,f);fclose(f);if(got!=(size_t)n){free(p);return NULL;}
+ int v2=!memcmp(p,"NKG2",4),header=v2?16:12;
+ if((!v2&&memcmp(p,"NKG1",4))||(v2&&rd32(p+12)!=0)){free(p);return NULL;}
+ unsigned count=rd32(p+4),raw=rd32(p+8);if(count<1||count>MAX_CLASSES||raw!=count*RECORD){free(p);return NULL;}
+ GlyphBank*b=calloc(1,sizeof(*b));if(!b){free(p);return NULL;}
+ b->records=malloc(raw);uint8_t*q=v2?malloc(raw):b->records;
+ if(!b->records||!q){if(v2)free(q);free(b->records);free(b);free(p);return NULL;}
+ z_stream z={0};z.next_in=p+header;z.avail_in=(uInt)n-header;z.next_out=q;z.avail_out=raw;
+ if(inflateInit(&z)!=Z_OK){if(v2)free(q);free(b->records);free(b);free(p);return NULL;}
+ int rc=inflate(&z,Z_FINISH),ok=rc==Z_STREAM_END&&z.total_in==(uLong)n-header&&z.total_out==raw;inflateEnd(&z);free(p);
+ if(v2){
+  if(ok){unsigned id=0;
+   for(unsigned i=0;i<count;i++){
+    unsigned delta=q[i]|(unsigned)q[count+i]<<8;id+=delta;
+    if(!delta||id>=18710){ok=0;break;}
+    uint8_t*d=b->records+i*RECORD;d[0]=(uint8_t)id;d[1]=(uint8_t)(id>>8);
+    d[2]=q[2*count+i];d[39]=q[3*count+i];
+    memcpy(d+3,q+4*count+i*PACKED,PACKED);memcpy(d+40,q+40*count+i*PACKED,PACKED);
+   }
+  }free(q);
+ }
+ if(ok)for(unsigned i=0;i<count;i++){int id=id_at(b->records+i*RECORD);if(id<=0||id>=18710||(i&&id<=id_at(b->records+(i-1)*RECORD))){ok=0;break;}}
+ if(!ok){free(b->records);free(b);return NULL;}b->n=(int)count;return b;
+}
+void neko_glyph_close(void*p){GlyphBank*b=p;if(b){free(b->records);free(b);}}
+static int ink(const float*x,int w,int y,int i){
+ size_t k=(size_t)y*w+i;float v=(x[k]+x[(size_t)48*w+k]+x[(size_t)96*w+k])*(1.0f/3.0f);
+ return v<.2f;
+}
+static int bounds(const float*x,int w,int left,int right,int*minx,int*maxx,int*miny,int*maxy){
+ *minx=right;*maxx=left-1;*miny=48;*maxy=-1;int amount=0;
+ for(int y=0;y<48;y++)for(int i=left;i<right;i++)if(ink(x,w,y,i)){if(i<*minx)*minx=i;if(i>*maxx)*maxx=i;if(y<*miny)*miny=y;if(y>*maxy)*maxy=y;amount++;}
+ return amount;
+}
+// integer-area averaging of tight glyph bounding box into the common grid.
+// Pixel contribution uses exact integer overlap, independent of CPU rounding.
+static int describe(const float*x,int w,int left,int right,uint8_t*out){
+ int l,r,t,b;int amount=bounds(x,w,left,right,&l,&r,&t,&b),gw=r-l+1,gh=b-t+1;
+ if(amount<15||gw<6||gh<9||gw>2*gh||gh>2*gw)return 0;
+ out[0]=(uint8_t)((gw*32+gh/2)/gh); // aspect, 32 is square
+ for(int gy=0;gy<G;gy++)for(int gx=0;gx<G;gx++){
+  int top=gy*gh,bot=(gy+1)*gh,lo=gx*gw,hi=(gx+1)*gw,sum=0;
+  for(int y=top/G;y<(bot+G-1)/G;y++){
+   int yp=(y+1)*G<bot?(y+1)*G:bot;int ym=y*G>top?y*G:top;
+   for(int i=lo/G;i<(hi+G-1)/G;i++){
+    int xp=(i+1)*G<hi?(i+1)*G:hi;int xm=i*G>lo?i*G:lo;
+    if(ink(x,w,t+y,l+i))sum+=(yp-ym)*(xp-xm);
+   }
+  }
+  out[1+gy*G+gx]=(uint8_t)((3*sum+gw*gh/2)/(gw*gh));
+ }
+ return 1;
+}
+// Conservative geometry: square-glyph line, no forced segmentation on
+// non-square layout. The predicted character count is input, not reference.
+int neko_glyph_describe(const float*x,int w,int active,int n,uint8_t*out,int capacity){
+ if(!x||!out||w<8||w>MAX_WIDTH||active<1||active>w||n<1||n>MAX_GLYPHS||capacity<n*(N+1))return -1;
+ int l,r,t,b;if(bounds(x,w,0,active,&l,&r,&t,&b)<20)return 0;
+ int span=r-l+1,h=b-t+1;
+ if(n==1)return describe(x,w,l,r+1,out)?1:0;
+ if(h<12||span*10<n*h*6||span*10>n*h*17)return 0;
+ int col[MAX_WIDTH]={0};for(int i=l;i<=r;i++)for(int y=t;y<=b;y++)col[i]+=ink(x,w,y,i);
+ int cuts[MAX_GLYPHS+1],pitch=(span+n/2)/n,radius=pitch/5;cuts[0]=l;cuts[n]=r+1;
+ for(int k=1;k<n;k++){
+  int expect=l+(k*span+n/2)/n,lo=expect-radius,hi=expect+radius,best=expect,score=INT32_MAX;
+  if(lo<cuts[k-1]+pitch/2)lo=cuts[k-1]+pitch/2;if(hi>r-1)hi=r-1;
+  for(int i=lo;i<=hi;i++){int s=4*(col[i-1]+col[i])+abs(i-expect);if(s<score){best=i;score=s;}}
+  if(score==INT32_MAX||col[best-1]+col[best]>h)return 0;cuts[k]=best;
+ }
+ for(int i=0;i<n;i++)if(!describe(x,w,cuts[i],cuts[i+1],out+i*(N+1)))return 0;
+ return n;
+}
+static int distance(const uint8_t*q,const uint8_t*p){
+ int v=2*abs((int)q[0]-p[0]);for(int i=0;i<N;i++)v+=abs((int)q[i+1]-((p[1+i/4]>>(2*(i%4)))&3));return v;
+}
+// Each glyph returns base, nearest and runner-up distances. Reference-free.
+// The caller can choose calibrated margins; if current ID is absent, do not
+// silently replace it. Output arrays are separate from the base OCR result.
+int neko_glyph_query(void*ptr,const float*x,int w,int active,const int*ids,int n,int*out,int*metrics){
+ GlyphBank*b=ptr;if(!b||!ids||!out||!metrics||n<1||n>MAX_GLYPHS)return -1;
+ uint8_t q[MAX_GLYPHS*(N+1)];if(neko_glyph_describe(x,w,active,n,q,sizeof(q))!=n)return 0;
+ for(int i=0;i<n;i++){
+  int old=INT32_MAX,best=INT32_MAX,second=INT32_MAX,alt=ids[i];const uint8_t*src=q+i*(N+1);
+  for(int j=0;j<b->n;j++){const uint8_t*p=b->records+j*RECORD;int id=id_at(p),a=distance(src,p+2),c=distance(src,p+2+1+PACKED),s=a<c?a:c;
+   if(id==ids[i])old=s;if(s<best){second=best;best=s;alt=id;}else if(s<second)second=s;
+  }
+  out[i]=alt;metrics[3*i]=old;metrics[3*i+1]=best;metrics[3*i+2]=second;
+ }
+ return n;
+}
