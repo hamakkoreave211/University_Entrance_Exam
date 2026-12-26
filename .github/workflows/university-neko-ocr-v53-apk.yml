@@ -1,7 +1,7 @@
 name: Neko OCR V53 development Android shell
 on:
   push:
-    branches: [university-neko-ocr-v53-apk-lab]
+    branches: [university-neko-ocr-v53-page-lab]
     paths: ['.github/workflows/university-neko-ocr-v53-apk.yml']
   workflow_dispatch:
 permissions:
