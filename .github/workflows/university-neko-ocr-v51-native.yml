@@ -43,10 +43,10 @@ jobs:
           import json,hashlib
           from pathlib import Path
           r=Path('abi')
-          v={'without_bank':770131,'with_bank':770131+30599}
-          d={'scope':'actual NDK library plus V42 shell, HTML gzip delta, shared dictionary/visuals 496326 B, detector, losslessly recompressed V50 head, optional V48 shape bank 30,599 B; 4096 input ceiling; includes line JNI, component sum only, no signed APK or Java/Android package overhead','libraries':[]}
+          v={'without_bank':765217,'with_bank':765217+30599}
+          d={'scope':'actual NDK library plus V42 shell, HTML gzip delta, shared dictionary/visuals 493871 B, detector, losslessly recompressed V51 head and visual, optional V48 shape bank 30,599 B; 4096 input ceiling; includes line JNI, component sum only, no signed APK or Java/Android package overhead','libraries':[]}
           for p in sorted(r.glob('*.so')):
-              b=p.read_bytes();size=len(b);totals={str(e):536386+27213+23101+496326+h+size for e,h in v.items()}
+              b=p.read_bytes();size=len(b);totals={str(e):536386+27213+23101+493871+h+size for e,h in v.items()}
               d['libraries'].append({'file':p.name,'bytes':size,'sha256':hashlib.sha256(b).hexdigest(),'component_sum_bytes':totals,'remaining_before_jni_packaging':{k:2000000-x for k,x in totals.items()}})
           (r/'report.json').write_text(json.dumps(d,indent=2));print(json.dumps(d,indent=2))
           PY
