@@ -1,0 +1,18 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'jp.nekoasuka.universityexam'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'jp.nekoasuka.universityexam.ocrdev'
+        minSdk 28; targetSdk 34
+        versionCode 53; versionName '0.53-dev'
+        ndk { abiFilters (project.findProperty('examAbi') ?: 'arm64-v8a') }
+    }
+    packaging { jniLibs { useLegacyPackaging = false } }
+    buildTypes { release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro' } }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+}
+dependencies {
+    implementation 'androidx.core:core:1.15.0'
+    implementation 'androidx.webkit:webkit:1.12.1'
+}
