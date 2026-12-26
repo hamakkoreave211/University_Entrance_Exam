@@ -1,0 +1,86 @@
+name: Neko OCR V52 development Android shell
+on:
+  push:
+    branches: [university-neko-ocr-v52-apk-lab]
+    paths: ['.github/workflows/university-neko-ocr-v52-apk.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  shell:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
+          log-accepted-android-sdk-licenses: 'false'
+      - name: Prepare isolated development app without user data or model weights
+        run: |
+          set -euo pipefail
+          p=tools/neko_ocr_curriculum/v52/android
+          cp "$p/app-build.gradle" app/build.gradle
+          cp "$p/proguard-rules.pro" app/proguard-rules.pro
+          d=app/src/main/java/jp/nekoasuka/studyocr
+          rm -f "$d/StudyOcrBridge.kt"
+          cp "$p/"*.java "$d/"
+          rm -rf app/src/main/assets app/src/main/jniLibs
+          mkdir -p app/src/main/assets app/src/main/jniLibs app/src/main/res/drawable-nodpi
+          cp "$p/"*.js app/src/main/assets/
+          cp icon-192.png app/src/main/res/drawable-nodpi/exam_icon.png
+          cp icon-192.png icon-512.png manifest.webmanifest app/src/main/assets/
+          sed -i 's/android:label="大学受験マスター"/android:label="大学受験マスター OCR開発版"/' app/src/main/AndroidManifest.xml
+          printf '%s\n' '<!doctype html><meta charset="utf-8"><title>OCR shell; local packaging required</title>' > app/src/main/assets/index.html
+      - name: Compile native recognition and page bridge and assemble both ABI shells
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          ndk="$(find "$sdk/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          test -n "$ndk"
+          tool="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          mkdir -p shell
+          cp "$ndk/source.properties" shell/ndk.properties
+          echo 'NEKO_V52 { global: Java_jp_nekoasuka_studyocr_NekoOcrLine_*; Java_jp_nekoasuka_studyocr_NekoPage_*; local: *; };' > export.map
+          p=tools/neko_ocr_curriculum
+          for abi in arm64-v8a armeabi-v7a; do
+            case "$abi" in arm64-v8a) target=aarch64-linux-android23;; armeabi-v7a) target=armv7a-linux-androideabi23;; esac
+            rm -rf app/src/main/jniLibs
+            mkdir -p "app/src/main/jniLibs/$abi"
+            out="app/src/main/jniLibs/$abi/libnekoocr.so"
+            "$tool/$target-clang" -std=c11 -Oz -flto -shared -fPIC -fno-fast-math -ffp-contract=off -ffunction-sections -fdata-sections -Wl,--gc-sections,--exclude-libs,ALL,--version-script=export.map,-z,max-page-size=16384 -s "$p/v51_deploy.c" "$p/v50_deskew.c" "$p/wide_preprocess.c" "$p/v48_glyph.c" "$p/v49_glyph_runtime.c" "$p/v50_jni.c" "$p/v52/page_bands.c" "$p/v52/android/page_jni.c" -lz -lm -o "$out"
+            "$tool/llvm-readelf" -h -d -l -s "$out" > "shell/$abi.readelf.txt"
+            grep -q 'Java_jp_nekoasuka_studyocr_NekoPage_bands' "shell/$abi.readelf.txt"
+            grep -q 'Java_jp_nekoasuka_studyocr_NekoOcrLine_nativeRecognize' "shell/$abi.readelf.txt"
+            if grep -q 'libc++_shared.so' "shell/$abi.readelf.txt"; then exit 1; fi
+            gradle --no-daemon -PexamAbi="$abi" :app:assembleRelease
+            apk="shell/$abi-shell.apk"
+            cp app/build/outputs/apk/release/app-release-unsigned.apk "$apk"
+            "$sdk/build-tools/35.0.0/aapt" dump badging "$apk" > "shell/$abi.badging.txt"
+            "$sdk/build-tools/35.0.0/zipalign" -c -P 16 -v 4 "$apk" > "shell/$abi.alignment.txt"
+            sha256sum "$apk" >> shell/sha256.txt
+          done
+      - name: Package local assembly utilities
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          bt="$sdk/build-tools/35.0.0"
+          mkdir -p local-tools/lib
+          cp "$bt/zipalign" "$bt/aapt" local-tools/
+          cp "$bt/lib/apksigner.jar" local-tools/lib/
+          if test -d "$bt/lib64"; then cp -r "$bt/lib64" local-tools/; fi
+          tar czf shell/offline-tools.tar.gz local-tools
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: neko-ocr-v52-shell
+          path: shell
+          if-no-files-found: warn
+          retention-days: 7
