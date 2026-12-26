@@ -1,0 +1,59 @@
+name: Neko OCR V48 local alignment shape bank and JNI Android ABI
+on:
+  push:
+    branches: [university-neko-ocr-v48-alignment-lab]
+    paths: ['.github/workflows/university-neko-ocr-v48-native.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  abi:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Java JNI mock boundary test
+        run: |
+          set -euo pipefail
+          p=tools/neko_ocr_curriculum
+          mkdir -p abi classes
+          cc -std=c11 -O2 -fPIC -shared -I"$JAVA_HOME/include" -I"$JAVA_HOME/include/linux" "$p/v48_jni.c" "$p/v48_java/mock_engine.c" -o libnekoocr.so
+          javac -encoding UTF-8 -d classes "$p/v47_java/NekoOcrLine.java" "$p/v47_java/TestLineBridge.java"
+          java -Djava.library.path=. -cp classes TestLineBridge | tee abi/jni-mock-test.txt
+      - name: Build both visual encoders with one native classifier
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          ndk="$(find "$sdk/ndk" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)"
+          test -n "$ndk"
+          tool="$ndk/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          mkdir -p abi
+          cp "$ndk/source.properties" abi/ndk.properties
+          echo 'NEKO_V44 { global: neko_v43_open; neko_v43_close; neko_v43_label; neko_v43_exact_count; neko_v44_decode; neko_v3_prepare_rgb; neko_v3_error; neko_v47_open; neko_v47_close; neko_v47_label; neko_v47_decode; neko_v48_decode; Java_jp_nekoasuka_studyocr_NekoOcrLine_*; local: *; };' > export.map
+          for target in aarch64-linux-android23 armv7a-linux-androideabi23; do
+            out="abi/$target.so"
+            "$tool/$target-clang" -std=c11 -Oz -flto -shared -fPIC -fno-fast-math -ffp-contract=off -ffunction-sections -fdata-sections -Wl,--gc-sections,--exclude-libs,ALL,--version-script=export.map,-z,max-page-size=16384 -s tools/neko_ocr_curriculum/v48_native.c tools/neko_ocr_curriculum/wide_preprocess.c tools/neko_ocr_curriculum/v48_glyph.c tools/neko_ocr_curriculum/v48_glyph_runtime.c tools/neko_ocr_curriculum/v48_jni.c -lz -lm -o "$out"
+            "$tool/llvm-readelf" -h -d -l -s "$out" > "$out.readelf.txt"
+            grep -q 'neko_v44_decode' "$out.readelf.txt"
+            grep -q 'Java_jp_nekoasuka_studyocr_NekoOcrLine_nativeRecognize' "$out.readelf.txt"
+            if grep -q 'libc++_shared.so' "$out.readelf.txt"; then exit 1; fi
+          done
+          python - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          r=Path('abi')
+          v={'without_bank':787199,'with_bank':787199+30599}
+          d={'scope':'actual NDK library plus V42 shell, HTML gzip delta, shared dictionary/visuals 505129 B, detector, losslessly recompressed V48 head, optional V48 shape bank 30,599 B; 4096 input ceiling; includes line JNI, component sum only, no signed APK or Java/Android package overhead','libraries':[]}
+          for p in sorted(r.glob('*.so')):
+              b=p.read_bytes();size=len(b);totals={str(e):536386+27213+23101+505129+h+size for e,h in v.items()}
+              d['libraries'].append({'file':p.name,'bytes':size,'sha256':hashlib.sha256(b).hexdigest(),'component_sum_bytes':totals,'remaining_before_jni_packaging':{k:2000000-x for k,x in totals.items()}})
+          (r/'report.json').write_text(json.dumps(d,indent=2));print(json.dumps(d,indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: neko-ocr-v48-abi
+          path: abi
+          retention-days: 7
+          if-no-files-found: warn
