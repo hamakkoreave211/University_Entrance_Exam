@@ -1,0 +1,2 @@
+-keep class jp.nekoasuka.studyocr.NekoOcrLine { *; }
+-keep class jp.nekoasuka.studyocr.NekoPage { *; }
